@@ -1,0 +1,92 @@
+from pathlib import Path
+from langchain_text_splitters import RecursiveCharacterTextSplitter, ExperimentalMarkdownSyntaxTextSplitter, Language
+from .models import MinimalSource
+
+class ChunkText:
+    def __init__(self, directory=Path("data/raw/vllm-demo"), chunk_size=2000) -> None:
+        if chunk_size > 2000 or chunk_size < 1:
+            raise ValueError("Chunk size must be between 1 and 2000")
+        self.directory: Path = directory
+        self.chunk_size: int = chunk_size
+        self.overlap: int =  self.chunk_size // 10 # to be determined
+        self.sources: list[MinimalSource] = []
+        self.chunked_texts: list[str] = []
+        self.headers_to_split_on: list[tuple[str, str]] = [
+            ('#', 'h1'),
+            ('##', 'h2'),
+            ('###', 'h3')
+        ]
+
+    def _file_splitter(self, suffix):
+        if suffix == ".md":
+            return ExperimentalMarkdownSyntaxTextSplitter(headers_to_split_on=self.headers_to_split_on, strip_headers=False)
+        if suffix == ".py":
+            return RecursiveCharacterTextSplitter.from_language(language=Language.PYTHON, chunk_size=self.chunk_size, add_start_index=True, chunk_overlap=self.overlap)
+        if suffix == ".txt":
+            return RecursiveCharacterTextSplitter(chunk_size=self.chunk_size, add_start_index=True, chunk_overlap=self.overlap)
+
+        return None
+
+    def _resplit_docs(self, docs):
+        splitter = RecursiveCharacterTextSplitter(chunk_size=self.chunk_size, add_start_index=True, chunk_overlap=self.overlap)
+
+        results = []
+        for doc in docs:
+            if len(doc.page_content) <= self.chunk_size:
+                results.append(doc)
+                continue
+            chunks = splitter.create_documents([doc.page_content])
+            start = doc.metadata["start_index"]
+            for chunk in chunks:
+                chunk.metadata["start_index"] += start
+                results.append(chunk)
+        
+        return results
+
+    def _docs_sources(self, file, text):
+        splitter = self._file_splitter(file.suffix)
+        if splitter is None:
+            return []
+
+        if file.suffix != ".md":
+            return splitter.create_documents([text])
+
+        docs = splitter.split_text(text)
+        i = 0
+        for doc in docs:
+            idx = text.find(doc.page_content, i)
+            if idx == -1:
+                raise ValueError("Chunk not found in original text")
+            doc.metadata["start_index"] = idx
+            i = idx + len(doc.page_content)
+
+        docs = self._resplit_docs(docs)
+
+        return docs
+
+    def split_texts(self):
+        self.sources.clear()
+        self.chunked_texts.clear()
+
+        for file in self.directory.rglob("*"):
+            if file.suffix not in [".py", ".md", ".txt"]:
+                continue
+            text = file.read_text()
+            docs = self._docs_sources(file, text)
+            for doc in docs:
+                start = doc.metadata["start_index"]
+                end = start + len(doc.page_content)
+                self.sources.append(MinimalSource(
+                    file_path=str(file),
+                    first_character_index=start,
+                    last_character_index=end
+                ))
+                # print(f"FILE: {file}")
+                # print(f"START: {start}")
+                # print(f"END: {end}")
+                # print(f"LENGTH: {end - start}")
+                # print(doc.page_content)
+                # print("============================")
+                self.chunked_texts.append(doc.page_content)
+
+        return self.chunked_texts
