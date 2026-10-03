@@ -12,7 +12,7 @@ debug:
 	$(PYTHON) -m pdb $(SRC)
 
 clean:
-	@rm -rf src/__pycache__ 
+	@rm -rf src/__pycache__ data/.DS_Store data/raw/.DS_Store .DS_Store data/raw/vllm-demo/.DS_Store src/.DS_Store
 
 # lint:
 # 	@flake8 . --exclude=
