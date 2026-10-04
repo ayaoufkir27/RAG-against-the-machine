@@ -1,6 +1,7 @@
 from pathlib import Path
 from langchain_text_splitters import RecursiveCharacterTextSplitter, ExperimentalMarkdownSyntaxTextSplitter, Language
 from .models import MinimalSource
+from tqdm import tqdm
 
 class ChunkText:
     def __init__(self, directory=Path("data/raw/vllm-0.10.1"), chunk_size=2000) -> None:
@@ -68,9 +69,11 @@ class ChunkText:
         self.sources.clear()
         self.chunked_texts.clear()
 
+        files = []
         for file in self.directory.rglob("*"):
-            if file.suffix not in [".py", ".md", ".txt"]:
-                continue
+            if file.suffix in [".py", ".md", ".txt"]:
+                files.append(file)
+        for file in tqdm(files, desc="Chunking"):
             text = file.read_text()
             docs = self._docs_sources(file, text)
             for doc in docs:
