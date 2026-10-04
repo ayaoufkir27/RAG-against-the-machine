@@ -1,24 +1,42 @@
 from .chunker import ChunkText
-from rank_bm25 import BM25Okapi
+from pathlib import Path
+import json
+import pickle
 
 
 try:
     chunker = ChunkText()
     chunked_texts = chunker.split_texts()
-    tokenized_chunk = []
-    for chunk in chunked_texts:
-        tokenized_chunk.append(chunk.lower().split())
-    bm25 = BM25Okapi(tokenized_chunk)
-    question = "How can you manually set the attention backend in vLLM?"
+    bm25 = chunker.build_bm25(chunked_texts)
+
+    save_dir = Path("data/processed/")
+    save_dir.mkdir(parents=True, exist_ok=True)
+
+    chunks = []
+    for i, text in enumerate(chunked_texts):
+        chunks.append({
+            "text": text,
+            "source": chunker.sources[i].model_dump()
+        })
+    with (save_dir / "chunks.json").open("w") as file:
+        json.dump(chunks, file, indent=2) # ensure_ascii=False
+
+    question = "What is the main configuration object that is passed around in vLLM's class hierarchy?"
+
     tokenized_question = question.lower().split()
     scores = bm25.get_scores(tokenized_question)
-    best = scores.argmax()
-    print(f"Chunk {best}: {scores[best]}")
-    print(chunker.sources[best])
-    print(chunked_texts[best])
+    top_indexes = scores.argsort()[::-1][:5]
+    for index in top_indexes:
+        print(f"Chunk {index}: {scores[index]}")
+        print(chunker.sources[index])
+        print(chunked_texts[index])
+        print()
+        print("=====================")
+        print()
+
     # for i, score in enumerate(scores):
     #     print(f"Chunk {i}: {score}")
 
-    
+
 except ValueError as e:
     print(f"Error: {e}")

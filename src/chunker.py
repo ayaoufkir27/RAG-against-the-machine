@@ -2,6 +2,8 @@ from pathlib import Path
 from langchain_text_splitters import RecursiveCharacterTextSplitter, ExperimentalMarkdownSyntaxTextSplitter, Language
 from .models import MinimalSource
 from tqdm import tqdm
+from rank_bm25 import BM25Okapi
+
 
 class ChunkText:
     def __init__(self, directory=Path("data/raw/vllm-0.10.1"), chunk_size=2000) -> None:
@@ -71,10 +73,10 @@ class ChunkText:
 
         files = []
         for file in self.directory.rglob("*"):
-            if file.suffix in [".py", ".md", ".txt"]:
+            if file.is_file() and file.suffix in [".py", ".md", ".txt"]:
                 files.append(file)
         for file in tqdm(files, desc="Chunking"):
-            text = file.read_text()
+            text = file.read_text() # encoding="utf-8"
             docs = self._docs_sources(file, text)
             for doc in docs:
                 start = doc.metadata["start_index"]
@@ -93,3 +95,14 @@ class ChunkText:
                 self.chunked_texts.append(doc.page_content)
 
         return self.chunked_texts
+
+    @staticmethod
+    def build_bm25(chunked_texts):
+        if not chunked_texts:
+            raise ValueError("No chunks available to index")
+
+        tokenized_chunk = []
+        for chunk in chunked_texts:
+            tokenized_chunk.append(chunk.lower().split())
+
+        return BM25Okapi(tokenized_chunk)
