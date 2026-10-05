@@ -6,7 +6,7 @@ from rank_bm25 import BM25Okapi
 
 
 class ChunkText:
-    def __init__(self, directory=Path("data/raw/vllm-0.10.1"), chunk_size=2000) -> None:
+    def __init__(self, directory, chunk_size) -> None:
         if chunk_size > 2000 or chunk_size < 1:
             raise ValueError("Chunk size must be between 1 and 2000")
         self.directory: Path = directory
