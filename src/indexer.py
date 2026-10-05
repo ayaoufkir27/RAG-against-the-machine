@@ -24,22 +24,5 @@ def index(save_dir="data/processed/", input_directory="data/raw/vllm-0.10.1", ma
         with (save_dir / "chunks.json").open("w") as file:
             json.dump(chunks, file, indent=2, ensure_ascii=False)
 
-        # question = "What is the main configuration object that is passed around in vLLM's class hierarchy?"
-
-        # tokenized_question = question.lower().split()
-        # scores = bm25.get_scores(tokenized_question)
-        # top_indexes = scores.argsort()[::-1][:5]
-        # for index in top_indexes:
-        #     print(f"Chunk {index}: {scores[index]}")
-        #     print(chunker.sources[index])
-        #     print(chunked_texts[index])
-        #     print()
-        #     print("=====================")
-        #     print()
-
-        # for i, score in enumerate(scores):
-        #     print(f"Chunk {i}: {score}")
-
-
     except ValueError as e:
         print(f"Error: {e}")
