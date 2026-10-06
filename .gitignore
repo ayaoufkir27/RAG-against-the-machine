@@ -7,3 +7,6 @@ src/.DS_Store
 .python-version
 .venv
 data/processed
+get_files.py
+notes
+test.py
