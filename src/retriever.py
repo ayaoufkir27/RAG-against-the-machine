@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import pickle
+from .chunker import ChunkText
 
 
 def search(question, k=3, index_dir="data/processed/"):
@@ -10,7 +11,7 @@ def search(question, k=3, index_dir="data/processed/"):
     with (save_dir / "bm25.pkl").open("rb") as file:
         bm25 = pickle.load(file)
 
-    tokenized_question = question.lower().split()
+    tokenized_question = ChunkText.tokenize(question)
     scores = bm25.get_scores(tokenized_question)
     top_indexes = scores.argsort()[::-1][:k]
     for index in top_indexes:

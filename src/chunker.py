@@ -97,12 +97,33 @@ class ChunkText:
         return self.chunked_texts
 
     @staticmethod
-    def build_bm25(chunked_texts):
+    def tokenize(text):
+        cleaned = ""
+
+        for char in text.lower():
+            if char.isalnum() or char == "_":
+                cleaned += char
+            else:
+                cleaned += " "
+        
+        tokens = []
+        for word in cleaned.split():
+            tokens.append(word)
+        
+            if "_" in word:
+                for part in word.split("_"):
+                    if part and part != word:
+                        tokens.append(part)
+        
+        return tokens
+
+
+    def build_bm25(self, chunked_texts):
         if not chunked_texts:
             raise ValueError("No chunks available to index")
 
         tokenized_chunk = []
         for chunk in chunked_texts:
-            tokenized_chunk.append(chunk.lower().split())
+            tokenized_chunk.append(self.tokenize(chunk))
 
         return BM25Okapi(tokenized_chunk)

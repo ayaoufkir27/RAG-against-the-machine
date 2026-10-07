@@ -12,7 +12,7 @@ debug:
 	$(PYTHON) -m pdb $(SRC)
 
 clean:
-	@rm -rf src/__pycache__  
+	rm -rf src/__pycache__
 
 # lint:
 # 	@flake8 . --exclude=
