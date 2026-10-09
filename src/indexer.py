@@ -4,10 +4,10 @@ import pickle
 import json
 
 
-def index(max_chunk_size=2000, save_dir="data/processed/", input_directory="data/raw/vllm-0.10.1"):
+def index(max_chunk_size=2000):
     try:
-        save_dir = Path(save_dir)
-        chunker = ChunkText(directory=Path(input_directory),chunk_size=max_chunk_size)
+        save_dir = Path("data/processed/")
+        chunker = ChunkText(directory=Path("data/raw/vllm-0.10.1"),chunk_size=max_chunk_size)
         chunked_texts = chunker.split_texts()
         bm25 = chunker.build_bm25(chunked_texts)
 

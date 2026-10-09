@@ -2,6 +2,7 @@ from pathlib import Path
 import json
 import pickle
 from .chunker import ChunkText
+from .models import MinimalSource, MinimalSearchResults, StudentSearchResults
 
 
 def prompt(context, question):
@@ -23,11 +24,11 @@ def build_context(chunks, top_indexes):
         context += text
         context += "\n\n"
 
-    return context # tempo to print
+    return context
 
 
-def search(question, k=3, index_dir="data/processed/"):
-    save_dir = Path(index_dir)
+def search(question, k=3):
+    save_dir = Path("data/processed/")
     with (save_dir / "chunks.json").open("r") as file:
         chunks = json.load(file)
     with (save_dir / "bm25.pkl").open("rb") as file:
@@ -36,12 +37,23 @@ def search(question, k=3, index_dir="data/processed/"):
     tokenized_question = ChunkText.tokenize(question)
     scores = bm25.get_scores(tokenized_question)
     top_indexes = scores.argsort()[::-1][:k]
+    # shit needs to be fixed
+    # sources = []
+    # for index in top_indexes:
+    #     sources.append(
+    #         MinimalSource.model_validate(chunks[index]["sources"])
+    #     )
+
+    # results = MinimalSearchResults(
+    #     question_id=question.question_id,
+    #     question=question,
+    #     retrieved_sources=sources
+    # )
+    context = build_context(chunks, top_indexes)
     # for index in top_indexes:
     #     print(f"Chunk {index}: {scores[index]}")
     #     print(chunks[index]["source"])
     #     print(chunks[index]["text"])
     #     print("=====================")
 
-    context = build_context(chunks, top_indexes)
-    print(context)
-
+    return context # , results
