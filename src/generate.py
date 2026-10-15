@@ -4,7 +4,7 @@ import torch
 
 
 def answer(question, k=3):
-    context, _ = search(question, k)
+    context = search(question, k)
     prompt_text = prompt(context, question)
 
     model_name = "Qwen/Qwen3-0.6B"
