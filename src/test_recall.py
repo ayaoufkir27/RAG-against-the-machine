@@ -1,5 +1,5 @@
 import json
-import pickle
+import bm25s
 from pathlib import Path
 
 import fire
@@ -53,15 +53,17 @@ def test_recall(
     ) as file:
         chunks = json.load(file)
 
-    with (save_dir / "bm25.pkl").open("rb") as file:
-        bm25 = pickle.load(file)
+    bm25 = bm25s.BM25.load(str(save_dir / "bm25"))
 
     dataset = RagDataset.model_validate_json(
         Path(dataset_path).read_text(encoding="utf-8")
     )
 
-    if len(chunks) != bm25.corpus_size:
+    if len(chunks) != bm25.scores["num_docs"]:
         raise ValueError("The chunks and BM25 index do not match")
+
+    if not chunks:
+        raise ValueError("No chunks available to search")
 
     total_recall = 0.0
     tested = 0
@@ -75,8 +77,12 @@ def test_recall(
             continue
 
         tokens = ChunkText.tokenize(item.question)
-        scores = bm25.get_scores(tokens)
-        top_indexes = scores.argsort()[::-1][:5]
+        ids, scores = bm25.retrieve(
+            [tokens],
+            k=min(5, len(chunks)),
+            show_progress=False
+        )
+        top_indexes = ids[0]
 
         retrieved_sources = []
         for index in top_indexes:
@@ -112,5 +118,5 @@ def test_recall(
 if __name__ == "__main__":
     try:
         fire.Fire(test_recall)
-    except (ValueError, OSError, EOFError, pickle.UnpicklingError) as e:
+    except (ValueError, OSError, EOFError) as e:
         print(f"Error: {e}")

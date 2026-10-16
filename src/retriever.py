@@ -1,6 +1,6 @@
 from pathlib import Path
 import json
-import pickle
+import bm25s
 from .chunker import ChunkText
 from .models import MinimalSource, MinimalSearchResults, StudentSearchResults
 
@@ -27,16 +27,15 @@ def build_context(chunks, top_indexes):
     return context
 
 
-def search(question, k=3):
+def search(question, k=5):
     save_dir = Path("data/processed/")
     with (save_dir / "chunks.json").open("r") as file:
         chunks = json.load(file)
-    with (save_dir / "bm25.pkl").open("rb") as file:
-        bm25 = pickle.load(file)
+    bm25 = bm25s.BM25.load(str(save_dir / "bm25"))
 
     tokenized_question = ChunkText.tokenize(question)
-    scores = bm25.get_scores(tokenized_question)
-    top_indexes = scores.argsort()[::-1][:k]
+    ids, scores = bm25.retrieve([tokenized_question], k=min(k, len(chunks)), show_progress=False) # change scores to _ if not used
+    top_indexes = ids[0]
     # shit needs to be fixed
     # sources = []
     # for index in top_indexes:

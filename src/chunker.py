@@ -2,7 +2,7 @@ from pathlib import Path
 from langchain_text_splitters import RecursiveCharacterTextSplitter, ExperimentalMarkdownSyntaxTextSplitter, Language
 from .models import MinimalSource
 from tqdm import tqdm
-from rank_bm25 import BM25Okapi
+import bm25s
 
 
 class ChunkText:
@@ -105,16 +105,16 @@ class ChunkText:
                 cleaned += char
             else:
                 cleaned += " "
-        
+
         tokens = []
         for word in cleaned.split():
             tokens.append(word)
-        
+
             if "_" in word:
                 for part in word.split("_"):
                     if part and part != word:
                         tokens.append(part)
-        
+
         return tokens
 
 
@@ -126,4 +126,6 @@ class ChunkText:
         for chunk in chunked_texts:
             tokenized_chunk.append(self.tokenize(chunk))
 
-        return BM25Okapi(tokenized_chunk)
+        bm25 = bm25s.BM25()
+        bm25.index(tokenized_chunk)
+        return bm25

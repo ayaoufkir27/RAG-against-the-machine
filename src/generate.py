@@ -7,6 +7,7 @@ def answer(question, k=3):
     context = search(question, k)
     prompt_text = prompt(context, question)
 
+    # torch.set_num_threads(4)
     model_name = "Qwen/Qwen3-0.6B"
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     model = AutoModelForCausalLM.from_pretrained(model_name)
@@ -16,6 +17,7 @@ def answer(question, k=3):
     messages = [{"role": "user", "content": prompt_text}]
 
     inputs = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", enable_thinking=False, return_dict=True).to(device)
+    # with torch.inference_mode():
     outputs = model.generate(**inputs, max_new_tokens=128)
 
     input_len = inputs["input_ids"].shape[1]

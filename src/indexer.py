@@ -1,6 +1,6 @@
 from .chunker import ChunkText
 from pathlib import Path
-import pickle
+# import pickle
 import json
 
 
@@ -13,8 +13,7 @@ def index(max_chunk_size=2000):
 
         save_dir.mkdir(parents=True, exist_ok=True)
 
-        with (save_dir / "bm25.pkl").open("wb") as file:
-            pickle.dump(bm25, file)
+        bm25.save(str(save_dir / "bm25"))
         chunks = []
         for i, text in enumerate(chunked_texts):
             chunks.append({
