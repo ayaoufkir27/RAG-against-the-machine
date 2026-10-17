@@ -55,11 +55,11 @@ def search_dataset(dataset_path, k, save_directory):
         _, sources = search(item.question, k)
         result = MinimalSearchResults(question_id=item.question_id, question=item.question, retrieved_sources=sources)
         search_results.append(result)
-    
+
     results = StudentSearchResults(search_results=search_results, k=k)
     save_directory = Path(save_directory)
     save_directory.mkdir(parents=True, exist_ok=True)
     output_path = save_directory / Path(dataset_path).name
-    output_path.write_text(results.model_dump_json(indent=2, encoding="utf-8"))
+    output_path.write_text(results.model_dump_json(indent=2), encoding="utf-8")
 
     print(f"Saved student_search_results to {output_path}")
