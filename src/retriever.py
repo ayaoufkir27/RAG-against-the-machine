@@ -1,7 +1,7 @@
 from pathlib import Path
 import json
 import bm25s
-import tqdm
+from tqdm import tqdm
 from .chunker import ChunkText
 from .models import MinimalSource, MinimalSearchResults, RagDataset, StudentSearchResults
 
