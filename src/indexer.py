@@ -1,6 +1,5 @@
 from .chunker import ChunkText
 from pathlib import Path
-# import pickle
 import json
 
 
@@ -23,5 +22,6 @@ def index(max_chunk_size=2000):
         with (save_dir / "chunks.json").open("w") as file:
             json.dump(chunks, file, indent=2, ensure_ascii=False)
 
+        print(f"Ingestion complete! Indices saved under {save_dir}")
     except ValueError as e:
         print(f"Error: {e}")

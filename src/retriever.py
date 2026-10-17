@@ -28,12 +28,16 @@ def build_context(chunks, top_indexes):
     return context
 
 
-def search(question, k=5):
+def load_index():
     save_dir = Path("data/processed/")
     with (save_dir / "chunks.json").open("r") as file:
         chunks = json.load(file)
     bm25 = bm25s.BM25.load(str(save_dir / "bm25"))
 
+    return chunks, bm25
+
+
+def load_search(question, bm25, chunks, k):
     tokenized_question = ChunkText.tokenize(question)
     ids, _ = bm25.retrieve([tokenized_question], k=min(k, len(chunks)), show_progress=False)
     top_indexes = ids[0]
@@ -46,13 +50,18 @@ def search(question, k=5):
 
     return context, sources
 
+def search(question, k=5):
+    chunks, bm25 = load_index()
+    return load_search(question, bm25, chunks, k)
+
 
 def search_dataset(dataset_path, k, save_directory):
     dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
 
+    chunks, bm25 = load_index()
     search_results = []
     for item in tqdm(dataset.rag_questions, desc="Searching"):
-        _, sources = search(item.question, k)
+        _, sources = load_search(item.question, bm25, chunks, k)
         result = MinimalSearchResults(question_id=item.question_id, question=item.question, retrieved_sources=sources)
         search_results.append(result)
 
