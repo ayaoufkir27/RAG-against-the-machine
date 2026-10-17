@@ -1,8 +1,9 @@
 from pathlib import Path
 import json
 import bm25s
+import tqdm
 from .chunker import ChunkText
-from .models import MinimalSource, MinimalSearchResults, StudentSearchResults
+from .models import MinimalSource, MinimalSearchResults, RagDataset, StudentSearchResults
 
 
 def prompt(context, question):
@@ -34,25 +35,31 @@ def search(question, k=5):
     bm25 = bm25s.BM25.load(str(save_dir / "bm25"))
 
     tokenized_question = ChunkText.tokenize(question)
-    ids, scores = bm25.retrieve([tokenized_question], k=min(k, len(chunks)), show_progress=False) # change scores to _ if not used
+    ids, _ = bm25.retrieve([tokenized_question], k=min(k, len(chunks)), show_progress=False)
     top_indexes = ids[0]
-    # shit needs to be fixed
-    # sources = []
-    # for index in top_indexes:
-    #     sources.append(
-    #         MinimalSource.model_validate(chunks[index]["sources"])
-    #     )
-
-    # results = MinimalSearchResults(
-    #     question_id=question.question_id,
-    #     question=question,
-    #     retrieved_sources=sources
-    # )
+    sources = []
+    for index in top_indexes:
+        sources.append(
+            MinimalSource.model_validate(chunks[index]["source"])
+        )
     context = build_context(chunks, top_indexes)
-    # for index in top_indexes:
-    #     print(f"Chunk {index}: {scores[index]}")
-    #     print(chunks[index]["source"])
-    #     print(chunks[index]["text"])
-    #     print("=====================")
 
-    return context # , results
+    return context, sources
+
+
+def search_dataset(dataset_path, k, save_directory):
+    dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
+
+    search_results = []
+    for item in tqdm(dataset.rag_questions, desc="Searching"):
+        _, sources = search(item.question, k)
+        result = MinimalSearchResults(question_id=item.question_id, question=item.question, retrieved_sources=sources)
+        search_results.append(result)
+    
+    results = StudentSearchResults(search_results=search_results, k=k)
+    save_directory = Path(save_directory)
+    save_directory.mkdir(parents=True, exist_ok=True)
+    output_path = save_directory / Path(dataset_path).name
+    output_path.write_text(results.model_dump_json(indent=2, encoding="utf-8"))
+
+    print(f"Saved student_search_results to {output_path}")

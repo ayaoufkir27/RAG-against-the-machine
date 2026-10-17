@@ -4,7 +4,7 @@ import torch
 
 
 def answer(question, k=3):
-    context = search(question, k)
+    context, _ = search(question, k)
     prompt_text = prompt(context, question)
 
     torch.set_num_threads(4)

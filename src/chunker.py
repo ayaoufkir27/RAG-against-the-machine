@@ -86,12 +86,6 @@ class ChunkText:
                     first_character_index=start,
                     last_character_index=end
                 ))
-                # print(f"FILE: {file}")
-                # print(f"START: {start}")
-                # print(f"END: {end}")
-                # print(f"LENGTH: {end - start}")
-                # print(doc.page_content)
-                # print("============================")
                 self.chunked_texts.append(doc.page_content)
 
         return self.chunked_texts
