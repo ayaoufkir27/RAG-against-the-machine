@@ -42,7 +42,7 @@ def evaluate(student_search_results_path, dataset_path):
     total_recall = 0.0
     tested = 0
     for item in tqdm(dataset.rag_questions, desc=f"Testing recall@{results.k}"):
-        if not isinstance(item, AnsweredQuestion) or not item:
+        if not isinstance(item, AnsweredQuestion) or not item.sources:
             continue
 
         retrieved_sources = []
@@ -50,10 +50,9 @@ def evaluate(student_search_results_path, dataset_path):
             if result.question_id == item.question_id:
                 retrieved_sources = result.retrieved_sources
                 break
-        
 
         total_recall += recall_at_k(item.sources, retrieved_sources, results.k)
         tested += 1
 
-    print(f"\nAverage recall@5: {total_recall / tested:.1%}")
+    print(f"\nAverage recall@{results.k}: {total_recall / tested:.1%}")
     print(f"Questions tested: {tested}")
