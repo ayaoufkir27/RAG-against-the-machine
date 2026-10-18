@@ -64,7 +64,7 @@ def answer_dataset(student_search_results_path, save_directory):
         result = MinimalAnswer(question_id=result.question_id, question=question, retrieved_sources=result.retrieved_sources, answer=answer)
         answers.append(result)
     
-    results_and_answers = StudentSearchResultsAndAnswer(answers=answers, k=results.k)
+    results_and_answers = StudentSearchResultsAndAnswer(search_results=answers, k=results.k)
     save_dir = Path(save_directory)
     save_dir.mkdir(parents=True, exist_ok=True)
     output_path = save_dir / Path(student_search_results_path).name
