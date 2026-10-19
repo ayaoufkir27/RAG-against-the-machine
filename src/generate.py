@@ -13,7 +13,7 @@ def generate_answer(question, context, tokenizer, model):
     messages = [{"role": "user", "content": prompt_text}]
     inputs = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", enable_thinking=False, return_dict=True).to(device)
     with torch.inference_mode():
-        outputs = model.generate(**inputs, max_new_tokens=128)
+        outputs = model.generate(**inputs, max_new_tokens=250)
 
     input_len = inputs["input_ids"].shape[1]
     generated = outputs[0][input_len:]
