@@ -35,6 +35,18 @@ Answer:
 
 #     return context
 
+def context_from_sources(sources):
+    context = ""
+    for n, source in enumerate(sources, start=1):
+        text = Path(source.file_path).read_text(encoding="utf-8")
+        start = source.first_character_index
+        end = source.last_character_index
+        context += f"Source {n}: {source.file_path}\n"
+        context += text[start:end]
+        context += "\n\n"
+    
+    return context
+
 
 def load_index():
     save_dir = Path("data/processed/")
