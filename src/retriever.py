@@ -4,7 +4,6 @@ import bm25s
 from tqdm import tqdm
 from .chunker import ChunkText
 from .models import MinimalSource, MinimalSearchResults, RagDataset, StudentSearchResults
-from .generate import context_from_sources
 
 
 def prompt(context, question):
