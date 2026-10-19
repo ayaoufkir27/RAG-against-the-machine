@@ -4,6 +4,7 @@ import bm25s
 from tqdm import tqdm
 from .chunker import ChunkText
 from .models import MinimalSource, MinimalSearchResults, RagDataset, StudentSearchResults
+from .generate import context_from_sources
 
 
 def prompt(context, question):
@@ -22,17 +23,17 @@ Answer:
 """
 
 
-def build_context(chunks, top_indexes):
-    context = ""
-    for n, index in enumerate(top_indexes, start=1):
-        source = chunks[index]["source"]
-        text = chunks[index]["text"]
+# def build_context(chunks, top_indexes):
+#     context = ""
+#     for n, index in enumerate(top_indexes, start=1):
+#         source = chunks[index]["source"]
+#         text = chunks[index]["text"]
 
-        context += f"Source {n}: {source['file_path']}\n"
-        context += text
-        context += "\n\n"
+#         context += f"Source {n}: {source['file_path']}\n"
+#         context += text
+#         context += "\n\n"
 
-    return context
+#     return context
 
 
 def load_index():
@@ -53,7 +54,7 @@ def load_search(question, bm25, chunks, k):
         sources.append(
             MinimalSource.model_validate(chunks[index]["source"])
         )
-    context = build_context(chunks, top_indexes)
+    context = context_from_sources(sources)
 
     return context, sources
 
