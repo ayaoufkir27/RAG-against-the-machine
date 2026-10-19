@@ -8,8 +8,15 @@ from .models import MinimalSource, MinimalSearchResults, RagDataset, StudentSear
 
 def prompt(context, question):
     return f"""Answer the question using only the sources below.
-If the sources do not contain the answer say no.
-Sources:\n{context}
+Give a direct, concise answer.
+Include the exact name, value, or command when the question asks for one.
+Do not repeat the question.
+If the sources do not provide enough information, respond only:
+"I don't know based on the provided sources."
+
+Sources:
+{context}
+
 Question: {question}
 Answer:
 """
