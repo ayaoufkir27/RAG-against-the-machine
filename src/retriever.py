@@ -21,19 +21,6 @@ Question: {question}
 Answer:
 """
 
-
-# def build_context(chunks, top_indexes):
-#     context = ""
-#     for n, index in enumerate(top_indexes, start=1):
-#         source = chunks[index]["source"]
-#         text = chunks[index]["text"]
-
-#         context += f"Source {n}: {source['file_path']}\n"
-#         context += text
-#         context += "\n\n"
-
-#     return context
-
 def context_from_sources(sources):
     context = ""
     for n, source in enumerate(sources, start=1):
@@ -69,9 +56,21 @@ def load_search(question, bm25, chunks, k):
 
     return context, sources
 
-def search(question, k=5):
+
+def retrieve(question, k):
     chunks, bm25 = load_index()
     return load_search(question, bm25, chunks, k)
+
+
+def search(question, k=5):
+    chunks, bm25 = load_index()
+    _, sources = load_search(question, bm25, chunks, k)
+    for n, source in enumerate(sources, start=1):
+        print(f"Source {n}:")
+        print(f"file_path: {source.file_path}")
+        print(f"first_character_index: {source.first_character_index}")
+        print(f"last_character_index: {source.last_character_index}")
+        print()
 
 
 def search_dataset(dataset_path, k, save_directory):

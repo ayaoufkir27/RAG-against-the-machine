@@ -2,7 +2,7 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 import torch
 from pathlib import Path
 from tqdm import tqdm
-from .retriever import search, prompt
+from .retriever import retrieve, prompt
 from .models import StudentSearchResults, StudentSearchResultsAndAnswer, MinimalAnswer
 from .retriever import context_from_sources
 
@@ -34,23 +34,10 @@ def load_model():
 
 
 def answer(question, k=3):
-    context, _ = search(question, k)
+    context, _ = retrieve(question, k)
     tokenizer, model = load_model()
 
     return generate_answer(question, context, tokenizer, model)
-
-
-# def context_from_sources(sources):
-#     context = ""
-#     for n, source in enumerate(sources, start=1):
-#         text = Path(source.file_path).read_text(encoding="utf-8")
-#         start = source.first_character_index
-#         end = source.last_character_index
-#         context += f"Source {n}: {source.file_path}\n"
-#         context += text[start:end]
-#         context += "\n\n"
-    
-#     return context
 
 
 def answer_dataset(student_search_results_path, save_directory):
