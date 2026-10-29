@@ -1777,14 +1777,14 @@
           "last_character_index": 3792
         },
         {
-          "file_path": "data/raw/vllm-0.10.1/docs/features/quantization/int8.md",
-          "first_character_index": 3663,
-          "last_character_index": 3710
-        },
-        {
           "file_path": "data/raw/vllm-0.10.1/docs/features/quantization/int4.md",
           "first_character_index": 3563,
           "last_character_index": 3610
+        },
+        {
+          "file_path": "data/raw/vllm-0.10.1/docs/features/quantization/int8.md",
+          "first_character_index": 3663,
+          "last_character_index": 3710
         },
         {
           "file_path": "data/raw/vllm-0.10.1/tests/tpu/test_quantization_accuracy.py",
