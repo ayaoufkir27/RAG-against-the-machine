@@ -21,6 +21,7 @@ def index(max_chunk_size=2000):
             })
         with (save_dir / "chunks.json").open("w") as file:
             json.dump(chunks, file, indent=2, ensure_ascii=False)
+        (save_dir / "query_cache.json").unlink(missing_ok=True)
 
         print(f"Ingestion complete! Indices saved under {save_dir}")
     except ValueError as e:
