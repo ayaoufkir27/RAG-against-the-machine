@@ -58,12 +58,7 @@ def load_search(question, bm25, chunks, k):
     return context, sources
 
 
-def retrieve(question, k):
-    chunks, bm25 = load_index()
-    return load_search(question, bm25, chunks, k)
-
-
-def search(question, k=5):
+def retrieve(question, k, chunks=None, bm25=None):
     cache_path = Path("data/processed/query_cache.json")
     cache = []
 
@@ -71,26 +66,29 @@ def search(question, k=5):
         with open(cache_path, "r", encoding="utf-8") as file:
             cache = json.load(file)
 
-    sources = None
     for entry in cache:
         if entry["question"] == question and entry["k"] == k:
             sources = [MinimalSource.model_validate(source) for source in entry["retrieved_sources"]]
-            break
+            return context_from_sources(sources), sources
 
-    if sources is None:
+    if chunks is None or bm25 is None:
         chunks, bm25 = load_index()
-        _, sources = load_search(question, bm25, chunks, k)
-        print("BM25 IS RELOADED")
-        cache.append({"question": question, "k": k, "retrieved_sources": [source.model_dump() for source in sources]})
-        with open(cache_path, "w", encoding="utf-8") as file:
-            json.dump(cache, file, indent=2, ensure_ascii=False)
+    context, sources = load_search(question, bm25, chunks, k)
+    cache.append({"question": question, "k": k, "retrieved_sources": [source.model_dump() for source in sources]})
+    with open(cache_path, "w", encoding="utf-8") as file:
+        json.dump(cache, file, indent=2, ensure_ascii=False)
 
-    # for n, source in enumerate(sources, start=1):
-    #     print(f"Source {n}:")
-    #     print(f"file_path: {source.file_path}")
-    #     print(f"first_character_index: {source.first_character_index}")
-    #     print(f"last_character_index: {source.last_character_index}")
-    #     print()
+    return context, sources
+
+
+def search(question, k=5):
+    _, sources = retrieve(question, k)
+    for n, source in enumerate(sources, start=1):
+        print(f"Source {n}:")
+        print(f"file_path: {source.file_path}")
+        print(f"first_character_index: {source.first_character_index}")
+        print(f"last_character_index: {source.last_character_index}")
+        print()
 
 
 def search_dataset(dataset_path, k, save_directory):
@@ -99,7 +97,7 @@ def search_dataset(dataset_path, k, save_directory):
     chunks, bm25 = load_index()
     search_results = []
     for item in tqdm(dataset.rag_questions, desc="Searching"):
-        _, sources = load_search(item.question, bm25, chunks, k)
+        _, sources = retrieve(item.question, k, chunks=chunks, bm25=bm25)
         result = MinimalSearchResults(question_id=item.question_id, question=item.question, retrieved_sources=sources)
         search_results.append(result)
 
