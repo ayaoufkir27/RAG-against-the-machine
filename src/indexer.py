@@ -3,16 +3,47 @@ from pathlib import Path
 import json
 
 
+def corpus_status(directory, max_chunk_size):
+    corpus = Path(directory)
+    files = {}
+
+    for file in corpus.rglob("*"):
+        if not file.is_file():
+            continue
+        if file.suffix not in {".py", ".txt", ".md"}:
+            continue
+        stats = file.stat()
+        relative_path = file.relative_to(corpus).as_posix()
+        files[relative_path] = stats.st_mtime_ns
+
+    return {
+        "max_chunk_size": max_chunk_size,
+        "files": files
+    }
+
+
 def index(max_chunk_size=2000):
     try:
+        corpus_dir = "data/raw/vllm-0.10.1"
         save_dir = Path("data/processed/")
-        chunker = ChunkText(directory=Path("data/raw/vllm-0.10.1"),chunk_size=max_chunk_size)
+        metadata_path = save_dir / "index_metadata.json"
+        status = corpus_status(corpus_dir, max_chunk_size)
+
+        if metadata_path.exists():
+            with open(metadata_path, "r", encoding="utf-8") as file:
+                previous_status = json.load(file)
+
+            if previous_status == status and (save_dir / "bm25").is_dir() and (save_dir / "chunks.json").is_file():
+                print("Reusing saved index.")
+                return
+
+        chunker = ChunkText(directory=Path(corpus_dir), chunk_size=max_chunk_size)
         chunked_texts = chunker.split_texts()
         bm25 = chunker.build_bm25(chunked_texts)
 
         save_dir.mkdir(parents=True, exist_ok=True)
-
         bm25.save(str(save_dir / "bm25"))
+
         chunks = []
         for i, text in enumerate(chunked_texts):
             chunks.append({
@@ -22,6 +53,8 @@ def index(max_chunk_size=2000):
         with (save_dir / "chunks.json").open("w") as file:
             json.dump(chunks, file, indent=2, ensure_ascii=False)
         (save_dir / "query_cache.json").unlink(missing_ok=True)
+        with open(metadata_path, "w", encoding="utf-8") as file:
+            json.dump(status, file, indent=2)
 
         print(f"Ingestion complete! Indices saved under {save_dir}")
     except ValueError as e:
