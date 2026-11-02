@@ -1,6 +1,8 @@
 from .chunker import ChunkText
 from pathlib import Path
 import json
+from sentence_transformers import SentenceTransformer
+import numpy as np
 
 
 def corpus_status(directory, max_chunk_size):
@@ -22,8 +24,16 @@ def corpus_status(directory, max_chunk_size):
     }
 
 
-def index(max_chunk_size=2000):
+def vector_index(chunked_texts, save_dir):
+    model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
+    embeddings = model.encode(chunked_texts, normalize_embeddings=True, show_progress_bar=True)
+    np.save(save_dir / "embeddings.npy", embeddings)
+
+
+def index(max_chunk_size, semantic=False): # max_chunk_size shouldn't be optional !
     try:
+        if type(max_chunk_size) is not int:
+            raise ValueError("max_chunk_size must be an integer")
         corpus_dir = "data/raw/vllm-0.10.1"
         save_dir = Path("data/processed/")
         metadata_path = save_dir / "index_metadata.json"
@@ -33,7 +43,7 @@ def index(max_chunk_size=2000):
             with open(metadata_path, "r", encoding="utf-8") as file:
                 previous_status = json.load(file)
 
-            if previous_status == status and (save_dir / "bm25").is_dir() and (save_dir / "chunks.json").is_file():
+            if previous_status == status and (save_dir / "bm25").is_dir() and (save_dir / "chunks.json").is_file() and (not semantic or (save_dir / "embeddings.npy").is_file()):
                 print("Reusing saved index.")
                 return
 
@@ -42,7 +52,13 @@ def index(max_chunk_size=2000):
         bm25 = chunker.build_bm25(chunked_texts)
 
         save_dir.mkdir(parents=True, exist_ok=True)
+
+        metadata_path.unlink(missing_ok=True)
+        (save_dir / "query_cache.json").unlink(missing_ok=True)
+        (save_dir / "embeddings.npy").unlink(missing_ok=True)
         bm25.save(str(save_dir / "bm25"))
+        if semantic:
+            vector_index(chunked_texts, save_dir)
 
         chunks = []
         for i, text in enumerate(chunked_texts):

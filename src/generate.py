@@ -33,14 +33,16 @@ def load_model():
     return tokenizer, model
 
 
-def answer(question, k=3):
+def answer(question, k, semantic=False):
     try:
-        context, _ = retrieve(question, k)
+        context, _ = retrieve(question, k, semantic=semantic)
         tokenizer, model = load_model()
 
         return generate_answer(question, context, tokenizer, model)
     except FileNotFoundError:
-        print("[Error] data/processed/chunks.json is missing. Run index to create it.")
+        print("Error: a data/processed/ file is missing. Try building the index")
+    except ValueError as e:
+        print(f"Error: {e}")
 
 
 def answer_dataset(student_search_results_path, save_directory):

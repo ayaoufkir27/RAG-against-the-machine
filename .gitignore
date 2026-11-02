@@ -9,3 +9,5 @@ src/.DS_Store
 get_files.py
 notes
 test.py
+.vscode/
+data/processed/
