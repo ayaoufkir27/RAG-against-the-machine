@@ -14,11 +14,11 @@ def contribution(rank):
 def rrf(bm25_list, semantic_list, k):
     total = {}
     for rank, chunk in enumerate(bm25_list, 1):
-        total[chunk] = contribution(rank)
+        total[chunk] = contribution(rank) * 0.7
 
     for rank, chunk in enumerate(semantic_list, 1):
         previous_score = total.get(chunk, 0)
-        total[chunk] = previous_score + contribution(rank)
+        total[chunk] = previous_score + contribution(rank) * 0.3
 
     total_indexes = sorted(total, key=total.get, reverse=True)
     return total_indexes[:k]
@@ -79,7 +79,7 @@ def retrieve(question, k, chunks=None, bm25=None, method="bm25", embeddings=None
 
     top_chunks = k
     if method == "hybrid":
-        top_chunks = max(k, 20)
+        top_chunks = max(k, 10)
     top_chunks = min(top_chunks, len(chunks))
 
     if method in {"bm25", "hybrid"}:
