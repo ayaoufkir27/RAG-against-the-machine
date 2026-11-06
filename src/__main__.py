@@ -1,5 +1,5 @@
 from .indexer import index
-from .retriever import search, search_dataset
+from .search import search, search_dataset
 from .generate import answer, answer_dataset
 from .evaluate import evaluate
 import fire

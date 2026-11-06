@@ -1,27 +1,27 @@
 from pathlib import Path
 import json
 import bm25s
-from tqdm import tqdm
 from .chunker import ChunkText
-from .models import MinimalSource, MinimalSearchResults, RagDataset, StudentSearchResults
+from .models import MinimalSource
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
 
-def prompt(context, question):
-    return f"""Answer the question using only the sources below.
-Give a direct, concise answer.
-Include the exact name, value, or command when the question asks for one.
-Do not repeat the question.
-If the sources do not provide enough information, respond only:
-"I don't know based on the provided sources."
+def contribution(rank):
+    return 1 / (60 + rank)
 
-Sources:
-{context}
 
-Question: {question}
-Answer:
-"""
+def rrf(bm25_list, semantic_list, k):
+    total = {}
+    for rank, chunk in enumerate(bm25_list, 1):
+        total[chunk] = contribution(rank)
+
+    for rank, chunk in enumerate(semantic_list, 1):
+        previous_score = total.get(chunk, 0)
+        total[chunk] = previous_score + contribution(rank)
+
+    total_indexes = sorted(total, key=total.get, reverse=True)
+    return total_indexes[:k]
 
 
 def context_from_sources(sources):
@@ -39,7 +39,7 @@ def context_from_sources(sources):
 
 def load_index():
     save_dir = Path("data/processed/")
-    with (save_dir / "chunks.json").open("r") as file:
+    with (save_dir / "chunks.json").open("r", encoding="utf-8") as file:
         chunks = json.load(file)
     bm25 = bm25s.BM25.load(str(save_dir / "bm25"))
 
@@ -49,20 +49,16 @@ def load_index():
 def load_search(question, bm25, chunks, k):
     tokenized_question = ChunkText.tokenize(question)
     ids, _ = bm25.retrieve([tokenized_question], k=min(k, len(chunks)), show_progress=False)
-    top_indexes = ids[0]
-    sources = []
-    for index in top_indexes:
-        sources.append(
-            MinimalSource.model_validate(chunks[index]["source"])
-        )
-    context = context_from_sources(sources)
 
-    return context, sources
+    return ids[0]
 
 
-def retrieve(question, k, chunks=None, bm25=None, semantic=False, embeddings=None, model=None):
-    if k <= 0:
+def retrieve(question, k, chunks=None, bm25=None, method="bm25", embeddings=None, model=None):
+    if type(k) is not int or k <= 0:
         raise ValueError("k must be greater than 0")
+    if method not in {"bm25", "semantic", "hybrid"}:
+        raise ValueError("method must be bm25, semantic or hybrid")
+
     save_dir = Path("data/processed/")
     cache_path = Path("data/processed/query_cache.json")
     cache = []
@@ -72,80 +68,48 @@ def retrieve(question, k, chunks=None, bm25=None, semantic=False, embeddings=Non
             cache = json.load(file)
 
     for entry in cache:
-        if entry["question"] == question and entry["k"] == k and entry.get("semantic", False) == semantic:
+        if entry["question"] == question and entry["k"] == k and entry.get("method") == method:
             sources = [MinimalSource.model_validate(source) for source in entry["retrieved_sources"]]
             return context_from_sources(sources), sources
-    if semantic:
-        if chunks is None:
-            with open(save_dir / "chunks.json", "r", encoding="utf-8") as file:
-                chunks = json.load(file)
+    if chunks is None:
+        with open(save_dir / "chunks.json", "r", encoding="utf-8") as file:
+            chunks = json.load(file)
+    if not chunks:
+        raise ValueError("No chunks available. Rebuild the index.")
+
+    top_chunks = k
+    if method == "hybrid":
+        top_chunks = max(k, 20)
+    top_chunks = min(top_chunks, len(chunks))
+
+    if method in {"bm25", "hybrid"}:
+        if bm25 is None:
+            bm25 = bm25s.BM25.load(str(save_dir / "bm25"))
+        bm25_indexes = load_search(question, bm25, chunks, top_chunks)
+    if method in {"semantic", "hybrid"}:
         if embeddings is None:
             embeddings = np.load(save_dir / "embeddings.npy")            
         if len(embeddings) != len(chunks):
             raise ValueError("embeddings and chunks do not match. rebuild index.")
         if model is None:
             model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
-        question_embedding = model.encode(question, normalize_embeddings=True, show_progress_bar=True)
+        question_embedding = model.encode(question, normalize_embeddings=True, show_progress_bar=False)
         scores = embeddings @ question_embedding
-        top_indexes = scores.argsort()[::-1][:k]
-        sources = []
-        for index in top_indexes:
-            sources.append(MinimalSource.model_validate(chunks[index]["source"]))
-        context = context_from_sources(sources)
+        semantic_indexes = scores.argsort()[::-1][:top_chunks]
+    if method == "bm25":
+        top_indexes = bm25_indexes
+    elif method == "semantic":
+        top_indexes = semantic_indexes
     else:
-        if chunks is None or bm25 is None:
-            chunks, bm25 = load_index()
-        context, sources = load_search(question, bm25, chunks, k)
-    cache.append({"question": question, "k": k, "semantic": semantic,"retrieved_sources": [source.model_dump() for source in sources]})
+        top_indexes = rrf(bm25_indexes, semantic_indexes, k)
+
+    sources = []
+    for index in top_indexes:
+        sources.append(MinimalSource.model_validate(chunks[index]["source"]))
+    context = context_from_sources(sources)
+
+    cache.append({"question": question, "k": k, "method": method,"retrieved_sources": [source.model_dump() for source in sources]})
     with open(cache_path, "w", encoding="utf-8") as file:
         json.dump(cache, file, indent=2, ensure_ascii=False)
+
     return context, sources
-
-
-def search(question, k, semantic=False):
-    try:
-        _, sources = retrieve(question, k, semantic=semantic)
-        for n, source in enumerate(sources, start=1):
-            print(f"Source {n}:")
-            print(f"file_path: {source.file_path}")
-            print(f"first_character_index: {source.first_character_index}")
-            print(f"last_character_index: {source.last_character_index}")
-            print()
-    except FileNotFoundError:
-        print("Error: a data/processed/ file is missing. Try building the index")
-    except ValueError as e:
-        print(f"Error: {e}")
-
-
-def search_dataset(dataset_path, k, save_directory, semantic=False):
-    dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
-    bm25 = None
-    embeddings = None
-    model = None
-
-    if semantic:
-        index_dir = Path("data/processed/")
-        with open(index_dir / "chunks.json", "r", encoding="utf-8") as file:
-            chunks = json.load(file)
-        embeddings = np.load(index_dir / "embeddings.npy")
-        model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
-    else:
-        chunks, bm25 = load_index()
-
-    search_results = []
-    for item in tqdm(dataset.rag_questions, desc="Searching"):
-        try:
-            _, sources = retrieve(item.question, k, chunks=chunks, bm25=bm25, semantic=semantic, embeddings=embeddings, model=model)
-        except ValueError as e:
-            print(f"Error: {e}")
-            return
-        result = MinimalSearchResults(question_id=item.question_id, question=item.question, retrieved_sources=sources)
-        search_results.append(result)
-
-    results = StudentSearchResults(search_results=search_results, k=k)
-    save_dir = Path(save_directory)
-    save_dir.mkdir(parents=True, exist_ok=True)
-    output_path = save_dir / Path(dataset_path).name
-    output_path.write_text(results.model_dump_json(indent=2), encoding="utf-8")
-
-    print(f"Saved student_search_results to {output_path}")

@@ -2,9 +2,25 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 import torch
 from pathlib import Path
 from tqdm import tqdm
-from .retriever import retrieve, prompt
+from .retriever import retrieve
 from .models import StudentSearchResults, StudentSearchResultsAndAnswer, MinimalAnswer
 from .retriever import context_from_sources
+
+
+def prompt(context, question):
+    return f"""Answer the question using only the sources below.
+Give a direct, concise answer.
+Include the exact name, value, or command when the question asks for one.
+Do not repeat the question.
+If the sources do not provide enough information, respond only:
+"I don't know based on the provided sources."
+
+Sources:
+{context}
+
+Question: {question}
+Answer:
+"""
 
 
 def generate_answer(question, context, tokenizer, model):
@@ -33,9 +49,9 @@ def load_model():
     return tokenizer, model
 
 
-def answer(question, k, semantic=False):
+def answer(question, k, method="bm25"):
     try:
-        context, _ = retrieve(question, k, semantic=semantic)
+        context, _ = retrieve(question, k, method=method)
         tokenizer, model = load_model()
 
         return generate_answer(question, context, tokenizer, model)

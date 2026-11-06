@@ -1,0 +1,62 @@
+from pathlib import Path
+import json
+import numpy as np
+from tqdm import tqdm
+from sentence_transformers import SentenceTransformer
+from .retriever import retrieve, load_index
+from .models import RagDataset, MinimalSearchResults, StudentSearchResults
+
+
+def search(question, k, method="bm25"):
+    try:
+        _, sources = retrieve(question, k, method=method)
+        for n, source in enumerate(sources, start=1):
+            print(f"Source {n}:")
+            print(f"file_path: {source.file_path}")
+            print(f"first_character_index: {source.first_character_index}")
+            print(f"last_character_index: {source.last_character_index}")
+            print()
+    except FileNotFoundError:
+        print("Error: a data/processed/ file is missing. Try building the index")
+    except ValueError as e:
+        print(f"Error: {e}")
+
+
+def search_dataset(dataset_path, k, save_directory, method="bm25"):
+    try:
+        dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
+        index_dir = Path("data/processed/")
+        bm25 = None
+        embeddings = None
+        model = None
+
+        if method not in {"bm25", "semantic", "hybrid"}:
+            raise ValueError("method must be bm25, semantic or hybrid")
+        if method in {"bm25", "hybrid"}:
+            chunks, bm25 = load_index()
+        else:
+            with open(index_dir / "chunks.json", "r", encoding="utf-8") as file:
+                chunks = json.load(file)
+        if method in {"semantic", "hybrid"}:
+            embeddings = np.load(index_dir / "embeddings.npy")
+            model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
+
+        search_results = []
+        for item in tqdm(dataset.rag_questions, desc="Searching"):
+            try:
+                _, sources = retrieve(item.question, k, chunks=chunks, bm25=bm25, method=method, embeddings=embeddings, model=model)
+            except ValueError as e:
+                print(f"Error: {e}")
+                return
+            result = MinimalSearchResults(question_id=item.question_id, question=item.question, retrieved_sources=sources)
+            search_results.append(result)
+
+        results = StudentSearchResults(search_results=search_results, k=k)
+        save_dir = Path(save_directory)
+        save_dir.mkdir(parents=True, exist_ok=True)
+        output_path = save_dir / Path(dataset_path).name
+        output_path.write_text(results.model_dump_json(indent=2), encoding="utf-8")
+
+        print(f"Saved {method} student_search_results to {output_path}")
+    except ValueError as e:
+        print(f"Error: {e}")
