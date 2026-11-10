@@ -24,6 +24,8 @@ def search(question, k, method="bm25"):
 
 def search_dataset(dataset_path, k, save_directory, method="bm25"):
     try:
+        if type(k) is not int or k <= 0:
+            raise ValueError("k must be greater than 0")
         dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
         index_dir = Path("data/processed/")
         bm25 = None
@@ -57,6 +59,7 @@ def search_dataset(dataset_path, k, save_directory, method="bm25"):
         output_path = save_dir / Path(dataset_path).name
         output_path.write_text(results.model_dump_json(indent=2), encoding="utf-8")
 
-        print(f"Saved {method} student_search_results to {output_path}")
+        print(f"Saved {method} student_search_results to {output_path}") # consider removing this. output_path is printed twice with fire
+        return output_path
     except ValueError as e:
         print(f"Error: {e}")

@@ -79,4 +79,5 @@ def answer_dataset(student_search_results_path, save_directory):
     output_path = save_dir / Path(student_search_results_path).name
     output_path.write_text(results_and_answers.model_dump_json(indent=2), encoding="utf-8")
 
-    print(f"Saved student_search_results_and_answer to {output_path}")
+    print(f"Saved student_search_results_and_answer to {output_path}") # lol
+    return output_path
