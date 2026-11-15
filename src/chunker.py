@@ -1,5 +1,6 @@
 from pathlib import Path
-from langchain_text_splitters import RecursiveCharacterTextSplitter, ExperimentalMarkdownSyntaxTextSplitter, Language
+from langchain_text_splitters import RecursiveCharacterTextSplitter, Language
+from langchain_text_splitters import ExperimentalMarkdownSyntaxTextSplitter
 from .models import MinimalSource
 from tqdm import tqdm
 import bm25s
@@ -11,7 +12,7 @@ class ChunkText:
             raise ValueError("Chunk size must be between 1 and 2000")
         self.directory: Path = directory
         self.chunk_size: int = chunk_size
-        self.overlap: int =  self.chunk_size // 10 # to be determined
+        self.overlap: int = self.chunk_size // 10
         self.sources: list[MinimalSource] = []
         self.chunked_texts: list[str] = []
         self.headers_to_split_on: list[tuple[str, str]] = [
@@ -22,16 +23,32 @@ class ChunkText:
 
     def _file_splitter(self, suffix):
         if suffix == ".md":
-            return ExperimentalMarkdownSyntaxTextSplitter(headers_to_split_on=self.headers_to_split_on, strip_headers=False)
+            return ExperimentalMarkdownSyntaxTextSplitter(
+                headers_to_split_on=self.headers_to_split_on,
+                strip_headers=False
+            )
         if suffix == ".py":
-            return RecursiveCharacterTextSplitter.from_language(language=Language.PYTHON, chunk_size=self.chunk_size, add_start_index=True, chunk_overlap=self.overlap)
+            return RecursiveCharacterTextSplitter.from_language(
+                language=Language.PYTHON,
+                chunk_size=self.chunk_size,
+                add_start_index=True,
+                chunk_overlap=self.overlap
+            )
         if suffix == ".txt":
-            return RecursiveCharacterTextSplitter(chunk_size=self.chunk_size, add_start_index=True, chunk_overlap=self.overlap)
+            return RecursiveCharacterTextSplitter(
+                chunk_size=self.chunk_size,
+                add_start_index=True,
+                chunk_overlap=self.overlap
+            )
 
         return None
 
     def _resplit_docs(self, docs):
-        splitter = RecursiveCharacterTextSplitter(chunk_size=self.chunk_size, add_start_index=True, chunk_overlap=self.overlap)
+        splitter = RecursiveCharacterTextSplitter(
+            chunk_size=self.chunk_size,
+            add_start_index=True,
+            chunk_overlap=self.overlap
+        )
 
         results = []
         for doc in docs:
@@ -43,7 +60,7 @@ class ChunkText:
             for chunk in chunks:
                 chunk.metadata["start_index"] += start
                 results.append(chunk)
-        
+
         return results
 
     def _docs_sources(self, file, text):
@@ -67,16 +84,19 @@ class ChunkText:
 
         return docs
 
-    def split_texts(self):
+    def split_texts(self, files=None):
         self.sources.clear()
         self.chunked_texts.clear()
 
-        files = []
-        for file in self.directory.rglob("*"):
-            if file.is_file() and file.suffix in [".py", ".md", ".txt"]:
-                files.append(file)
+        if files is None:
+            files = [file for file in self.directory.rglob("*")
+                     if file.is_file()
+                     and file.suffix in {".py", ".md", ".txt"}]
+        # for file in self.directory.rglob("*"):
+        #     if file.is_file() and file.suffix in [".py", ".md", ".txt"]:
+        #         files.append(file)
         for file in tqdm(files, desc="Chunking"):
-            text = file.read_text() # encoding="utf-8"
+            text = file.read_text(encoding="utf-8")
             docs = self._docs_sources(file, text)
             for doc in docs:
                 start = doc.metadata["start_index"]
@@ -110,7 +130,6 @@ class ChunkText:
                         tokens.append(part)
 
         return tokens
-
 
     def build_bm25(self, chunked_texts):
         if not chunked_texts:

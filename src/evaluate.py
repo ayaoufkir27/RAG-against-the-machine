@@ -6,13 +6,15 @@ from tqdm import tqdm
 def sources_match(expected, retrieved):
     if expected.file_path != retrieved.file_path:
         return False
-    start = max(expected.first_character_index, retrieved.first_character_index)
+    start = max(expected.first_character_index,
+                retrieved.first_character_index)
     end = min(expected.last_character_index, retrieved.last_character_index)
 
     inter = max(0, end - start)
-    expected_len = expected.last_character_index - expected.first_character_index
-    retrieved_len = retrieved.last_character_index - retrieved.first_character_index
-
+    expected_len = (expected.last_character_index
+                    - expected.first_character_index)
+    retrieved_len = (retrieved.last_character_index
+                     - retrieved.first_character_index)
     union = expected_len + retrieved_len - inter
 
     if union <= 0:
@@ -31,17 +33,19 @@ def recall_at_k(expected_sources, retrieved_sources, k):
             if sources_match(expected, retrieved):
                 found += 1
                 break
-    
+
     return found / len(expected_sources)
 
 
 def evaluate(student_search_results_path, dataset_path):
     dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
-    results = StudentSearchResults.model_validate_json(Path(student_search_results_path).read_text())
+    results = StudentSearchResults.model_validate_json(
+        Path(student_search_results_path).read_text())
 
     total_recall = 0.0
     tested = 0
-    for item in tqdm(dataset.rag_questions, desc=f"Testing recall@{results.k}"):
+    for item in tqdm(dataset.rag_questions,
+                     desc=f"Testing recall@{results.k}"):
         if not isinstance(item, AnsweredQuestion) or not item.sources:
             continue
 

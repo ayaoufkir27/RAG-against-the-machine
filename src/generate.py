@@ -3,7 +3,8 @@ import torch
 from pathlib import Path
 from tqdm import tqdm
 from .retriever import retrieve
-from .models import StudentSearchResults, StudentSearchResultsAndAnswer, MinimalAnswer
+from .models import StudentSearchResults, StudentSearchResultsAndAnswer
+from .models import MinimalAnswer
 from .retriever import context_from_sources
 
 
@@ -28,7 +29,14 @@ def generate_answer(question, context, tokenizer, model):
     device = model.device
 
     messages = [{"role": "user", "content": prompt_text}]
-    inputs = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", enable_thinking=False, return_dict=True).to(device)
+    inputs = tokenizer.apply_chat_template(
+        messages,
+        tokenize=True,
+        add_generation_prompt=True,
+        return_tensors="pt",
+        enable_thinking=False,
+        return_dict=True
+    ).to(device)
     with torch.inference_mode():
         outputs = model.generate(**inputs, max_new_tokens=250)
 
@@ -56,13 +64,14 @@ def answer(question, k, method="bm25"):
 
         return generate_answer(question, context, tokenizer, model)
     except FileNotFoundError:
-        print("Error: a data/processed/ file is missing. Try building the index")
+        print("Error: a data/processed/ file is missing. Try building the index")  # another error msg?
     except ValueError as e:
         print(f"Error: {e}")
 
 
 def answer_dataset(student_search_results_path, save_directory):
-    results = StudentSearchResults.model_validate_json(Path(student_search_results_path).read_text())
+    results = StudentSearchResults.model_validate_json(
+        Path(student_search_results_path).read_text())
 
     tokenizer, model = load_model()
     answers = []
@@ -70,14 +79,25 @@ def answer_dataset(student_search_results_path, save_directory):
         context = context_from_sources(result.retrieved_sources)
         question = result.question
         answer = generate_answer(question, context, tokenizer, model)
-        result = MinimalAnswer(question_id=result.question_id, question=question, retrieved_sources=result.retrieved_sources, answer=answer)
+        result = MinimalAnswer(
+            question_id=result.question_id,
+            question=question,
+            retrieved_sources=result.retrieved_sources,
+            answer=answer
+        )
         answers.append(result)
-    
-    results_and_answers = StudentSearchResultsAndAnswer(search_results=answers, k=results.k)
+
+    results_and_answers = StudentSearchResultsAndAnswer(
+        search_results=answers,
+        k=results.k
+    )
     save_dir = Path(save_directory)
     save_dir.mkdir(parents=True, exist_ok=True)
     output_path = save_dir / Path(student_search_results_path).name
-    output_path.write_text(results_and_answers.model_dump_json(indent=2), encoding="utf-8")
+    output_path.write_text(
+        results_and_answers.model_dump_json(indent=2),
+        encoding="utf-8"
+    )
 
     print(f"Saved student_search_results_and_answer to {output_path}") # lol
     return output_path

@@ -5,8 +5,7 @@ from sentence_transformers import SentenceTransformer
 import numpy as np
 
 
-def corpus_status(directory, max_chunk_size):
-    corpus = Path(directory)
+def corpus_status(corpus, max_chunk_size):
     files = {}
 
     for file in corpus.rglob("*"):
@@ -24,6 +23,24 @@ def corpus_status(directory, max_chunk_size):
     }
 
 
+def check_files_status(previous_files, current_files):
+    changed_files = []
+    added_files = []
+    deleted_files = []
+
+    for path, timestamp in current_files.items():
+        if path not in previous_files:
+            added_files.append(path)
+        elif timestamp != previous_files[path]:
+            changed_files.append(path)
+
+    for path, timestamp in previous_files.items():
+        if path not in current_files:
+            deleted_files.append(path)
+
+    return changed_files, added_files, deleted_files
+
+
 def vector_index(chunked_texts, save_dir):
     model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
     embeddings = model.encode(chunked_texts, normalize_embeddings=True, show_progress_bar=True)
@@ -36,42 +53,83 @@ def index(max_chunk_size, method="bm25"):
             raise ValueError("max_chunk_size must be an integer")
         if method not in {"bm25", "semantic", "hybrid"}:
             raise ValueError("method must be bm25, semantic or hybrid")
-        corpus_dir = "data/raw/vllm-0.10.1"
+
+        corpus_dir = Path("data/raw/vllm-0.10.1")
         save_dir = Path("data/processed/")
         metadata_path = save_dir / "index_metadata.json"
-        status = corpus_status(corpus_dir, max_chunk_size)
+        chunks_path = save_dir / "chunks.json"
+        bm25_path = save_dir / "bm25"
+        embeddings_path = save_dir / "embeddings.npy"
 
-        if metadata_path.exists():
+        chunker = ChunkText(directory=corpus_dir, chunk_size=max_chunk_size)
+        status = corpus_status(corpus_dir, max_chunk_size)
+        needs_vectors = method in {"semantic", "hybrid"}
+
+        files_to_split = None
+        chunks = []
+        old_chunks = []
+        kept_indexes = []
+
+        if metadata_path.is_file() and chunks_path.is_file():
             with open(metadata_path, "r", encoding="utf-8") as file:
                 previous_status = json.load(file)
 
-            if previous_status == status and (save_dir / "bm25").is_dir() and (save_dir / "chunks.json").is_file() and (method == "bm25" or (save_dir / "embeddings.npy").is_file()):
-                print("Reusing saved index.")
-                return
+            if previous_status["max_chunk_size"] == max_chunk_size:
+                changed, added, deleted = check_files_status(previous_status["files"], status["files"])
 
-        chunker = ChunkText(directory=Path(corpus_dir), chunk_size=max_chunk_size)
-        chunked_texts = chunker.split_texts()
-        bm25 = chunker.build_bm25(chunked_texts)
+                if not changed and not added and not deleted and bm25_path.is_dir() and (not needs_vectors or embeddings_path.is_file()):
+                    print("Reusing saved index.")
+                    return
 
-        save_dir.mkdir(parents=True, exist_ok=True)
+                with chunks_path.open("r", encoding="utf-8") as file:
+                    old_chunks = json.load(file)
 
-        metadata_path.unlink(missing_ok=True)
-        (save_dir / "query_cache.json").unlink(missing_ok=True)
-        (save_dir / "embeddings.npy").unlink(missing_ok=True)
-        bm25.save(str(save_dir / "bm25"))
-        if method in {"semantic", "hybrid"}:
-            vector_index(chunked_texts, save_dir)
+                remove_paths = set(changed + deleted)
+                for i, chunk in enumerate(old_chunks):
+                    path = Path(chunk["source"]["file_path"])
+                    relative_path = path.relative_to(corpus_dir).as_posix()
 
-        chunks = []
-        for i, text in enumerate(chunked_texts):
+                    if relative_path not in remove_paths:
+                        chunks.append(chunk)
+                        kept_indexes.append(i)
+
+                files_to_split = [corpus_dir / path for path in changed + added]
+
+        new_texts = chunker.split_texts(files_to_split)
+        for i, text in enumerate(new_texts):
             chunks.append({
                 "text": text,
                 "source": chunker.sources[i].model_dump()
             })
-        with (save_dir / "chunks.json").open("w") as file:
-            json.dump(chunks, file, indent=2, ensure_ascii=False)
+        all_texts = [chunk["text"] for chunk in chunks]
+        bm25 = chunker.build_bm25(all_texts)
+
+        save_dir.mkdir(parents=True, exist_ok=True)
+        metadata_path.unlink(missing_ok=True)
         (save_dir / "query_cache.json").unlink(missing_ok=True)
-        with open(metadata_path, "w", encoding="utf-8") as file:
+
+        if needs_vectors:
+            if files_to_split is None or not embeddings_path.is_file():
+                vector_index(all_texts, save_dir)
+            else:
+                old_vectors = np.load(embeddings_path)
+                if len(old_vectors) != len(old_chunks):
+                    vector_index(all_texts, save_dir)
+                else:
+                    vectors = old_vectors[kept_indexes]
+
+                    if new_texts:
+                        model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
+                        new_vectors = model.encode(new_texts, normalize_embeddings=True, show_progress_bar=True)
+                        vectors = np.concatenate([vectors, new_vectors], axis=0)
+                    np.save(embeddings_path, vectors)
+        else:
+            embeddings_path.unlink(missing_ok=True)
+
+        bm25.save(str(bm25_path))
+        with chunks_path.open("w") as file:
+            json.dump(chunks, file, indent=2, ensure_ascii=False)
+        with metadata_path.open("w", encoding="utf-8") as file:
             json.dump(status, file, indent=2)
 
         print(f"Ingestion complete! Indices saved under {save_dir}")
