@@ -17,7 +17,8 @@ def search(question, k, method="bm25"):
             print(f"last_character_index: {source.last_character_index}")
             print()
     except FileNotFoundError:
-        print("Error: a data/processed/ file is missing. Try building the index")
+        print("Error: a data/processed/ file is missing. "
+              "Try building the index")
     except ValueError as e:
         print(f"Error: {e}")
 
@@ -26,7 +27,8 @@ def search_dataset(dataset_path, k, save_directory, method="bm25"):
     try:
         if type(k) is not int or k <= 0:
             raise ValueError("k must be greater than 0")
-        dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
+        dataset = RagDataset.model_validate_json(
+            Path(dataset_path).read_text())
         index_dir = Path("data/processed/")
         bm25 = None
         embeddings = None
@@ -37,29 +39,51 @@ def search_dataset(dataset_path, k, save_directory, method="bm25"):
         if method in {"bm25", "hybrid"}:
             chunks, bm25 = load_index()
         else:
-            with open(index_dir / "chunks.json", "r", encoding="utf-8") as file:
+            with open(index_dir / "chunks.json", "r",
+                      encoding="utf-8") as file:
                 chunks = json.load(file)
         if method in {"semantic", "hybrid"}:
             embeddings = np.load(index_dir / "embeddings.npy")
-            model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
+            model = SentenceTransformer(
+                "sentence-transformers/all-MiniLM-L6-v2", device="cpu")
 
         search_results = []
         for item in tqdm(dataset.rag_questions, desc="Searching"):
             try:
-                _, sources = retrieve(item.question, k, chunks=chunks, bm25=bm25, method=method, embeddings=embeddings, model=model)
+                _, sources = retrieve(
+                    item.question,
+                    k, chunks=chunks,
+                    bm25=bm25, method=method,
+                    embeddings=embeddings,
+                    model=model
+                )
             except ValueError as e:
                 print(f"Error: {e}")
                 return
-            result = MinimalSearchResults(question_id=item.question_id, question=item.question, retrieved_sources=sources)
+            result = MinimalSearchResults(
+                question_id=item.question_id,
+                question=item.question,
+                retrieved_sources=sources
+            )
             search_results.append(result)
 
         results = StudentSearchResults(search_results=search_results, k=k)
         save_dir = Path(save_directory)
         save_dir.mkdir(parents=True, exist_ok=True)
         output_path = save_dir / Path(dataset_path).name
-        output_path.write_text(results.model_dump_json(indent=2), encoding="utf-8")
+        output_path.write_text(results.model_dump_json(indent=2),
+                               encoding="utf-8")
 
-        print(f"Saved {method} student_search_results to {output_path}") # consider removing this. output_path is printed twice with fire
         return output_path
     except ValueError as e:
         print(f"Error: {e}")
+
+
+def cli_search_dataset(dataset_path, k, save_directory, method="bm25"):
+    try:
+        output_path = search_dataset(
+            dataset_path, k, save_directory, method=method)
+    except ValueError as e:
+        print(f"Error: {e}")
+        return
+    print(f"Saved {method} student_search_results to {output_path}")

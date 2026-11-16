@@ -5,8 +5,7 @@ from sentence_transformers import SentenceTransformer
 import numpy as np
 
 
-def corpus_status(directory, max_chunk_size):
-    corpus = Path(directory)
+def corpus_status(corpus, max_chunk_size):
     files = {}
 
     for file in corpus.rglob("*"):
@@ -25,8 +24,10 @@ def corpus_status(directory, max_chunk_size):
 
 
 def vector_index(chunked_texts, save_dir):
-    model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
-    embeddings = model.encode(chunked_texts, normalize_embeddings=True, show_progress_bar=True)
+    model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2",
+                                device="cpu")
+    embeddings = model.encode(
+        chunked_texts, normalize_embeddings=True, show_progress_bar=True)
     np.save(save_dir / "embeddings.npy", embeddings)
 
 
@@ -36,7 +37,7 @@ def index(max_chunk_size, method="bm25"):
             raise ValueError("max_chunk_size must be an integer")
         if method not in {"bm25", "semantic", "hybrid"}:
             raise ValueError("method must be bm25, semantic or hybrid")
-        corpus_dir = "data/raw/vllm-0.10.1"
+        corpus_dir = Path("data/raw/")
         save_dir = Path("data/processed/")
         metadata_path = save_dir / "index_metadata.json"
         status = corpus_status(corpus_dir, max_chunk_size)
@@ -45,11 +46,17 @@ def index(max_chunk_size, method="bm25"):
             with open(metadata_path, "r", encoding="utf-8") as file:
                 previous_status = json.load(file)
 
-            if previous_status == status and (save_dir / "bm25").is_dir() and (save_dir / "chunks.json").is_file() and (method == "bm25" or (save_dir / "embeddings.npy").is_file()):
+            if (
+                previous_status == status
+                and (save_dir / "bm25").is_dir()
+                and (save_dir / "chunks.json").is_file()
+                and (method == "bm25"
+                     or (save_dir / "embeddings.npy").is_file())
+            ):
                 print("Reusing saved index.")
                 return
 
-        chunker = ChunkText(directory=Path(corpus_dir), chunk_size=max_chunk_size)
+        chunker = ChunkText(directory=corpus_dir, chunk_size=max_chunk_size)
         chunked_texts = chunker.split_texts()
         bm25 = chunker.build_bm25(chunked_texts)
 
