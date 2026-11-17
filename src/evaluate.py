@@ -1,9 +1,10 @@
 from pathlib import Path
-from .models import RagDataset, StudentSearchResults, AnsweredQuestion
-from tqdm import tqdm
+from .models import RagDataset, StudentSearchResults
+from .models import AnsweredQuestion, MinimalSource
+from tqdm import tqdm  # type: ignore[import-untyped]
 
 
-def sources_match(expected, retrieved):
+def sources_match(expected: MinimalSource, retrieved: MinimalSource) -> bool:
     if expected.file_path != retrieved.file_path:
         return False
     start = max(expected.first_character_index,
@@ -24,7 +25,9 @@ def sources_match(expected, retrieved):
     return iou >= 0.05
 
 
-def recall_at_k(expected_sources, retrieved_sources, k):
+def recall_at_k(expected_sources: list[MinimalSource],
+                retrieved_sources: list[MinimalSource], k: int
+                ) -> float:
     if not expected_sources or k <= 0:
         return 0.0
 
@@ -38,7 +41,7 @@ def recall_at_k(expected_sources, retrieved_sources, k):
     return found / len(expected_sources)
 
 
-def evaluate(student_search_results_path, dataset_path):
+def evaluate(student_search_results_path: str, dataset_path: str) -> None:
     dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
     results = StudentSearchResults.model_validate_json(
         Path(student_search_results_path).read_text())
@@ -59,5 +62,8 @@ def evaluate(student_search_results_path, dataset_path):
         total_recall += recall_at_k(item.sources, retrieved_sources, results.k)
         tested += 1
 
+    if tested == 0:
+        print("No questions with expected sources to evaluate")
+        return
     print(f"\nAverage recall@{results.k}: {total_recall / tested:.1%}")
     print(f"Questions tested: {tested}")

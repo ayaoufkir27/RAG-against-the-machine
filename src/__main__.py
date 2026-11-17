@@ -2,7 +2,7 @@ from .indexer import index
 from .search import search, cli_search_dataset
 from .generate import answer, cli_answer_dataset
 from .evaluate import evaluate
-import fire
+import fire  # type: ignore[import-untyped]
 import time
 
 

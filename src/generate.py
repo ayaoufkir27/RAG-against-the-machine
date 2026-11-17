@@ -1,14 +1,18 @@
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from typing import Any, cast
+from transformers import AutoModelForCausalLM, Qwen3ForCausalLM
+from transformers.models.auto.tokenization_auto import AutoTokenizer
+from transformers.tokenization_utils_base import (BatchEncoding,
+                                                  PreTrainedTokenizerBase)
 import torch
 from pathlib import Path
-from tqdm import tqdm
+from tqdm import tqdm  # type: ignore[import-untyped]
 from .retriever import retrieve
 from .models import StudentSearchResults, StudentSearchResultsAndAnswer
 from .models import MinimalAnswer
 from .retriever import context_from_sources
 
 
-def prompt(context, question):
+def prompt(context: str, question: str) -> str:
     return f"""Answer the question using only the sources below.
 Give a direct, concise answer.
 Include the exact name, value, or command when the question asks for one.
@@ -24,19 +28,22 @@ Answer:
 """
 
 
-def generate_answer(question, context, tokenizer, model):
+def generate_answer(question: str,
+                    context: str,
+                    tokenizer: PreTrainedTokenizerBase,
+                    model: Any) -> str:
     prompt_text = prompt(context, question)
     device = model.device
 
     messages = [{"role": "user", "content": prompt_text}]
-    inputs = tokenizer.apply_chat_template(
+    inputs = cast(BatchEncoding, tokenizer.apply_chat_template(
         messages,
         tokenize=True,
         add_generation_prompt=True,
         return_tensors="pt",
         enable_thinking=False,
         return_dict=True
-    ).to(device)
+    )).to(device)
     with torch.inference_mode():
         outputs = model.generate(**inputs, max_new_tokens=250)
 
@@ -45,7 +52,7 @@ def generate_answer(question, context, tokenizer, model):
     return tokenizer.decode(generated, skip_special_tokens=True)
 
 
-def load_model():
+def load_model() -> tuple[PreTrainedTokenizerBase, Qwen3ForCausalLM]:
     torch.set_num_threads(4)
     model_name = "Qwen/Qwen3-0.6B"
 
@@ -57,7 +64,7 @@ def load_model():
     return tokenizer, model
 
 
-def answer(question: str, k, method="bm25"):
+def answer(question: str, k: int, method: str = "bm25") -> str | None:
     try:
         context, _ = retrieve(question, k, method=method)
         tokenizer, model = load_model()
@@ -68,8 +75,11 @@ def answer(question: str, k, method="bm25"):
     except ValueError as e:
         print(f"Error: {e}")
 
+    return None
 
-def answer_dataset(student_search_results_path, save_directory):
+
+def answer_dataset(student_search_results_path: str,
+                   save_directory: str) -> Path:
     results = StudentSearchResults.model_validate_json(
         Path(student_search_results_path).read_text())
 
@@ -79,13 +89,13 @@ def answer_dataset(student_search_results_path, save_directory):
         context = context_from_sources(result.retrieved_sources)
         question = result.question
         answer = generate_answer(question, context, tokenizer, model)
-        result = MinimalAnswer(
+        item = MinimalAnswer(
             question_id=result.question_id,
             question=question,
             retrieved_sources=result.retrieved_sources,
             answer=answer
         )
-        answers.append(result)
+        answers.append(item)
 
     results_and_answers = StudentSearchResultsAndAnswer(
         search_results=answers, k=results.k)
@@ -95,12 +105,10 @@ def answer_dataset(student_search_results_path, save_directory):
     output_path.write_text(results_and_answers.model_dump_json(indent=2),
                            encoding="utf-8")
 
-    # print(f"Saved student_search_results_and_answer to {output_path}") # lol
     return output_path
 
 
-def cli_answer_dataset(student_search_results_path, save_directory):
+def cli_answer_dataset(student_search_results_path: str,
+                       save_directory: str) -> None:
     output_path = answer_dataset(student_search_results_path, save_directory)
-    if output_path is None:
-        return
     print(f"Saved student_search_results_and_answer to {output_path}")

@@ -1,9 +1,12 @@
 from pathlib import Path
-from langchain_text_splitters import RecursiveCharacterTextSplitter, Language
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_text_splitters import ExperimentalMarkdownSyntaxTextSplitter
+from langchain_text_splitters import Language, TextSplitter
+from langchain_core.documents import Document
 from .models import MinimalSource
-from tqdm import tqdm
-import bm25s
+from typing import cast
+from tqdm import tqdm  # type: ignore[import-untyped]
+import bm25s  # type: ignore[import-untyped]
 
 
 class ChunkText:
@@ -21,7 +24,8 @@ class ChunkText:
             ('###', 'h3')
         ]
 
-    def _file_splitter(self, suffix: str):
+    def _file_splitter(self, suffix: str) -> (
+            TextSplitter | ExperimentalMarkdownSyntaxTextSplitter | None):
         if suffix == ".md":
             return ExperimentalMarkdownSyntaxTextSplitter(
                 headers_to_split_on=self.headers_to_split_on,
@@ -43,7 +47,7 @@ class ChunkText:
 
         return None
 
-    def _resplit_docs(self, docs):
+    def _resplit_docs(self, docs: list[Document]) -> list[Document]:
         splitter = RecursiveCharacterTextSplitter(
             chunk_size=self.chunk_size,
             add_start_index=True,
@@ -63,15 +67,16 @@ class ChunkText:
 
         return results
 
-    def _docs_sources(self, file, text):
+    def _docs_sources(self, file: Path, text: str) -> list[Document]:
         splitter = self._file_splitter(file.suffix)
         if splitter is None:
             return []
 
         if file.suffix != ".md":
-            return splitter.create_documents([text])
+            return cast(TextSplitter, splitter).create_documents([text])
 
-        docs = splitter.split_text(text)
+        docs = cast(ExperimentalMarkdownSyntaxTextSplitter,
+                    splitter).split_text(text)
         i = 0
         for doc in docs:
             idx = text.find(doc.page_content, i)
@@ -84,7 +89,7 @@ class ChunkText:
 
         return docs
 
-    def split_texts(self):
+    def split_texts(self) -> list[str]:
         self.sources.clear()
         self.chunked_texts.clear()
 
@@ -110,7 +115,7 @@ class ChunkText:
         return self.chunked_texts
 
     @staticmethod
-    def tokenize(text: str):
+    def tokenize(text: str) -> list[str]:
         cleaned = ""
 
         for char in text.lower():
@@ -130,7 +135,7 @@ class ChunkText:
 
         return tokens
 
-    def build_bm25(self, chunked_texts):
+    def build_bm25(self, chunked_texts: list[str]) -> bm25s.BM25:
         if not chunked_texts:
             raise ValueError("No chunks available to index")
 

@@ -5,7 +5,9 @@ from sentence_transformers import SentenceTransformer
 import numpy as np
 
 
-def corpus_status(corpus, max_chunk_size):
+def corpus_status(corpus: Path,
+                  max_chunk_size: int
+                  ) -> dict[str, int | dict[str, int]]:
     files = {}
 
     for file in corpus.rglob("*"):
@@ -23,7 +25,7 @@ def corpus_status(corpus, max_chunk_size):
     }
 
 
-def vector_index(chunked_texts, save_dir):
+def vector_index(chunked_texts: list[str], save_dir: Path) -> None:
     model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2",
                                 device="cpu")
     embeddings = model.encode(
@@ -31,7 +33,7 @@ def vector_index(chunked_texts, save_dir):
     np.save(save_dir / "embeddings.npy", embeddings)
 
 
-def index(max_chunk_size, method="bm25"):
+def index(max_chunk_size: int, method: str = "bm25") -> None:
     try:
         if type(max_chunk_size) is not int:
             raise ValueError("max_chunk_size must be an integer")
@@ -77,7 +79,6 @@ def index(max_chunk_size, method="bm25"):
             })
         with (save_dir / "chunks.json").open("w") as file:
             json.dump(chunks, file, indent=2, ensure_ascii=False)
-        (save_dir / "query_cache.json").unlink(missing_ok=True)
         with open(metadata_path, "w", encoding="utf-8") as file:
             json.dump(status, file, indent=2)
 

@@ -1,18 +1,19 @@
 from pathlib import Path
 import json
-import bm25s
+import bm25s  # type: ignore[import-untyped]
 from .chunker import ChunkText
 from .models import MinimalSource
 import numpy as np
+from numpy.typing import NDArray
 from sentence_transformers import SentenceTransformer
 
 
-def contribution(rank):
+def contribution(rank: int) -> float:
     return 1 / (60 + rank)
 
 
-def rrf(bm25_list, semantic_list, k):
-    total = {}
+def rrf(bm25_list: list[int], semantic_list: list[int], k: int) -> list[int]:
+    total: dict[int, float] = {}
     for rank, chunk in enumerate(bm25_list, 1):
         total[chunk] = contribution(rank)
 
@@ -20,11 +21,11 @@ def rrf(bm25_list, semantic_list, k):
         previous_score = total.get(chunk, 0)
         total[chunk] = previous_score + contribution(rank)
 
-    total_indexes = sorted(total, key=total.get, reverse=True)
+    total_indexes = sorted(total, key=lambda chunk: total[chunk], reverse=True)
     return total_indexes[:k]
 
 
-def context_from_sources(sources):
+def context_from_sources(sources: list[MinimalSource]) -> str:
     context = ""
     for n, source in enumerate(sources, start=1):
         text = Path(source.file_path).read_text(encoding="utf-8")
@@ -37,7 +38,7 @@ def context_from_sources(sources):
     return context
 
 
-def load_index():
+def load_index() -> tuple[list[dict[str, object]], bm25s.BM25]:
     save_dir = Path("data/processed/")
     with (save_dir / "chunks.json").open("r", encoding="utf-8") as file:
         chunks = json.load(file)
@@ -46,16 +47,25 @@ def load_index():
     return chunks, bm25
 
 
-def load_search(question, bm25, chunks, k):
+def load_search(question: str,
+                bm25: bm25s.BM25,
+                chunks: list[dict[str, object]],
+                k: int) -> list[int]:
     tokenized_question = ChunkText.tokenize(question)
     ids, _ = bm25.retrieve(
         [tokenized_question], k=min(k, len(chunks)), show_progress=False)
 
-    return ids[0]
+    return [int(index) for index in ids[0]]
 
 
-def retrieve(question, k, chunks=None, bm25=None,
-             method="bm25", embeddings=None, model=None):
+def retrieve(question: str,
+             k: int,
+             chunks: list[dict[str, object]] | None = None,
+             bm25: bm25s.BM25 | None = None,
+             method: str = "bm25",
+             embeddings: NDArray[np.float32] | None = None,
+             model: SentenceTransformer | None = None
+             ) -> tuple[str, list[MinimalSource]]:
     if type(k) is not int or k <= 0:
         raise ValueError("k must be greater than 0")
     if method not in {"bm25", "semantic", "hybrid"}:
@@ -83,6 +93,8 @@ def retrieve(question, k, chunks=None, bm25=None,
             chunks = json.load(file)
     if not chunks:
         raise ValueError("No chunks available. Rebuild the index.")
+    if k > len(chunks):
+        raise ValueError(f"maximum k for this index is {len(chunks)}")
 
     top_chunks = k
     if method == "hybrid":
@@ -105,7 +117,8 @@ def retrieve(question, k, chunks=None, bm25=None,
         question_embedding = model.encode(question, normalize_embeddings=True,
                                           show_progress_bar=False)
         scores = embeddings @ question_embedding
-        semantic_indexes = scores.argsort()[::-1][:top_chunks]
+        semantic_indexes = [int(i) for i
+                            in scores.argsort()[::-1][:top_chunks]]
     if method == "bm25":
         top_indexes = bm25_indexes
     elif method == "semantic":

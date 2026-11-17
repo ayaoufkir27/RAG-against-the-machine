@@ -1,14 +1,16 @@
 from pathlib import Path
 import json
 import numpy as np
-from tqdm import tqdm
+from tqdm import tqdm  # type: ignore[import-untyped]
 from sentence_transformers import SentenceTransformer
 from .retriever import retrieve, load_index
 from .models import RagDataset, MinimalSearchResults, StudentSearchResults
 
 
-def search(question, k, method="bm25"):
+def search(question: str, k: int, method: str = "bm25") -> None:
     try:
+        if not question:
+            raise ValueError("query cannot be empty")
         _, sources = retrieve(question, k, method=method)
         for n, source in enumerate(sources, start=1):
             print(f"Source {n}:")
@@ -18,12 +20,15 @@ def search(question, k, method="bm25"):
             print()
     except FileNotFoundError:
         print("Error: a data/processed/ file is missing. "
-              "Try building the index")
+              "try building the index")
     except ValueError as e:
         print(f"Error: {e}")
 
 
-def search_dataset(dataset_path, k, save_directory, method="bm25"):
+def search_dataset(dataset_path: str,
+                   k: int, save_directory: str,
+                   method: str = "bm25"
+                   ) -> Path | None:
     try:
         if type(k) is not int or k <= 0:
             raise ValueError("k must be greater than 0")
@@ -49,17 +54,13 @@ def search_dataset(dataset_path, k, save_directory, method="bm25"):
 
         search_results = []
         for item in tqdm(dataset.rag_questions, desc="Searching"):
-            try:
-                _, sources = retrieve(
-                    item.question,
-                    k, chunks=chunks,
-                    bm25=bm25, method=method,
-                    embeddings=embeddings,
-                    model=model
-                )
-            except ValueError as e:
-                print(f"Error: {e}")
-                return
+            _, sources = retrieve(
+                item.question,
+                k, chunks=chunks,
+                bm25=bm25, method=method,
+                embeddings=embeddings,
+                model=model
+            )
             result = MinimalSearchResults(
                 question_id=item.question_id,
                 question=item.question,
@@ -77,13 +78,17 @@ def search_dataset(dataset_path, k, save_directory, method="bm25"):
         return output_path
     except ValueError as e:
         print(f"Error: {e}")
+        return None
 
 
-def cli_search_dataset(dataset_path, k, save_directory, method="bm25"):
-    try:
-        output_path = search_dataset(
-            dataset_path, k, save_directory, method=method)
-    except ValueError as e:
-        print(f"Error: {e}")
+def cli_search_dataset(dataset_path: str,
+                       k: int,
+                       save_directory: str,
+                       method: str = "bm25"
+                       ) -> None:
+    output_path = search_dataset(
+        dataset_path, k, save_directory, method=method)
+    if output_path is None:
         return
+
     print(f"Saved {method} student_search_results to {output_path}")
