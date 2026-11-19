@@ -5,11 +5,14 @@ from tqdm import tqdm  # type: ignore[import-untyped]
 from sentence_transformers import SentenceTransformer
 from .retriever import retrieve, load_index
 from .models import RagDataset, MinimalSearchResults, StudentSearchResults
+from pydantic import ValidationError
 
 
 def search(question: str, k: int, method: str = "bm25") -> None:
     try:
-        if not question:
+        if not isinstance(question, str):
+            raise ValueError("query should be a string")
+        if not question.strip():
             raise ValueError("query cannot be empty")
         _, sources = retrieve(question, k, method=method)
         for n, source in enumerate(sources, start=1):
@@ -23,6 +26,7 @@ def search(question: str, k: int, method: str = "bm25") -> None:
               "try building the index")
     except ValueError as e:
         print(f"Error: {e}")
+    # except json error
 
 
 def search_dataset(dataset_path: str,
@@ -76,8 +80,15 @@ def search_dataset(dataset_path: str,
                                encoding="utf-8")
 
         return output_path
+
+    except ValidationError:
+        print("Error: invalid json format in dataset_path")
+        return None
     except ValueError as e:
         print(f"Error: {e}")
+        return None
+    except FileNotFoundError as e:
+        print(f"Error: {e.args[1]}: '{e.filename}'")
         return None
 
 

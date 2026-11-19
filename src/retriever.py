@@ -67,7 +67,7 @@ def retrieve(question: str,
              model: SentenceTransformer | None = None
              ) -> tuple[str, list[MinimalSource]]:
     if type(k) is not int or k <= 0:
-        raise ValueError("k must be greater than 0")
+        raise ValueError("k must be an integer greater than 0")
     if method not in {"bm25", "semantic", "hybrid"}:
         raise ValueError("method must be bm25, semantic or hybrid")
 
