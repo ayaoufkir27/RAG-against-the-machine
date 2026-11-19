@@ -42,12 +42,15 @@ def api_search_dataset(dataset_path: str,
         output_path = search_dataset(dataset_path, k,
                                  save_directory, method=method)
     except FileNotFoundError as e:
-        return {"Error": e}
+        raise HTTPException(status_code=400, detail=str(e)) from e
     return {"output_path": output_path}
 
 
 @app.post("/answer_dataset")
 def api_answer_dataset(student_search_results_path: str,
                        save_directory: str) -> dict[str, Path]:
-    output_path = answer_dataset(student_search_results_path, save_directory)
+    try:
+        output_path = answer_dataset(student_search_results_path, save_directory)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
     return {"output_path": output_path}

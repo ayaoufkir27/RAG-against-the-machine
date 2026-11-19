@@ -145,4 +145,5 @@ class ChunkText:
 
         bm25 = bm25s.BM25()
         bm25.index(tokenized_chunk)
+
         return bm25
