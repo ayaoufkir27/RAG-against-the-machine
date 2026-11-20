@@ -4,7 +4,7 @@ from .models import MinimalSource
 import numpy as np
 from sentence_transformers import SentenceTransformer
 import tantivy
-from .lexical_search import search_index
+from .lexical_search import search_index, register_tokenizer
 
 
 def contribution(rank):
@@ -42,6 +42,7 @@ def load_index():
     with (save_dir / "chunks.json").open("r", encoding="utf-8") as file:
         chunks = json.load(file)
     lexical_index = tantivy.Index.open(str(save_dir / "tantivy"))
+    register_tokenizer(lexical_index)
 
     return chunks, lexical_index
 
@@ -96,6 +97,7 @@ def retrieve(question, k, chunks=None, bm25=None, method="bm25", embeddings=None
     if method in {"bm25", "hybrid"}:
         if bm25 is None:
             bm25 = tantivy.Index.open(str(save_dir / "tantivy"))
+            register_tokenizer(bm25)
         bm25_indexes = load_search(question, bm25, chunks, top_chunks)
     if method in {"semantic", "hybrid"}:
         if embeddings is None:
