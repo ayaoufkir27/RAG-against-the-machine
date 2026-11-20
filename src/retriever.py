@@ -1,10 +1,10 @@
 from pathlib import Path
 import json
-import bm25s
-from .chunker import ChunkText
 from .models import MinimalSource
 import numpy as np
 from sentence_transformers import SentenceTransformer
+import tantivy
+from .lexical_search import search_index
 
 
 def contribution(rank):
@@ -41,19 +41,30 @@ def load_index():
     save_dir = Path("data/processed/")
     with (save_dir / "chunks.json").open("r", encoding="utf-8") as file:
         chunks = json.load(file)
-    bm25 = bm25s.BM25.load(str(save_dir / "bm25"))
+    lexical_index = tantivy.Index.open(str(save_dir / "tantivy"))
 
-    return chunks, bm25
+    return chunks, lexical_index
 
 
-def load_search(question, bm25, chunks, k):
-    tokenized_question = ChunkText.tokenize(question)
-    ids, _ = bm25.retrieve([tokenized_question], k=min(k, len(chunks)), show_progress=False)
+def load_search(question, lexical_index, chunks, k):
+    chunk_ids = search_index(lexical_index, question, k)
 
-    return ids[0]
+    positions = {}
+    for position, chunk in enumerate(chunks):
+        positions[chunk["chunk_id"]] = position
+
+    top_indexes = []
+    for chunk_id in chunk_ids:
+        top_indexes.append(positions[chunk_id])
+
+    return top_indexes
 
 
 def retrieve(question, k, chunks=None, bm25=None, method="bm25", embeddings=None, model=None):
+    if not isinstance(question, str):
+        raise ValueError("query must be a str")
+    if not question.strip():
+        raise ValueError("query cannot be empty")
     if type(k) is not int or k <= 0:
         raise ValueError("k must be greater than 0")
     if method not in {"bm25", "semantic", "hybrid"}:
@@ -84,7 +95,7 @@ def retrieve(question, k, chunks=None, bm25=None, method="bm25", embeddings=None
 
     if method in {"bm25", "hybrid"}:
         if bm25 is None:
-            bm25 = bm25s.BM25.load(str(save_dir / "bm25"))
+            bm25 = tantivy.Index.open(str(save_dir / "tantivy"))
         bm25_indexes = load_search(question, bm25, chunks, top_chunks)
     if method in {"semantic", "hybrid"}:
         if embeddings is None:

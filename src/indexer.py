@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 from sentence_transformers import SentenceTransformer
 import numpy as np
+from .lexical_search import create_index, add_chunks
 
 
 def corpus_status(corpus, max_chunk_size):
@@ -47,7 +48,7 @@ def vector_index(chunked_texts, save_dir):
     np.save(save_dir / "embeddings.npy", embeddings)
 
 
-def index(max_chunk_size, method="bm25"):
+def index(max_chunk_size=2000, method="bm25"):
     try:
         if type(max_chunk_size) is not int:
             raise ValueError("max_chunk_size must be an integer")
@@ -58,7 +59,7 @@ def index(max_chunk_size, method="bm25"):
         save_dir = Path("data/processed/")
         metadata_path = save_dir / "index_metadata.json"
         chunks_path = save_dir / "chunks.json"
-        bm25_path = save_dir / "bm25"
+        lexical_path = save_dir / "tantivy"
         embeddings_path = save_dir / "embeddings.npy"
 
         chunker = ChunkText(directory=corpus_dir, chunk_size=max_chunk_size)
@@ -69,15 +70,16 @@ def index(max_chunk_size, method="bm25"):
         chunks = []
         old_chunks = []
         kept_indexes = []
+        removed_paths = []
 
-        if metadata_path.is_file() and chunks_path.is_file():
+        if metadata_path.is_file() and chunks_path.is_file() and (lexical_path / "meta.json").is_file():
             with open(metadata_path, "r", encoding="utf-8") as file:
                 previous_status = json.load(file)
 
             if previous_status["max_chunk_size"] == max_chunk_size:
                 changed, added, deleted = check_files_status(previous_status["files"], status["files"])
 
-                if not changed and not added and not deleted and bm25_path.is_dir() and (not needs_vectors or embeddings_path.is_file()):
+                if not changed and not added and not deleted and (not needs_vectors or embeddings_path.is_file()):
                     print("Reusing saved index.")
                     return
 
@@ -85,6 +87,7 @@ def index(max_chunk_size, method="bm25"):
                     old_chunks = json.load(file)
 
                 remove_paths = set(changed + deleted)
+                removed_paths = [corpus_dir / path for path in remove_paths]
                 for i, chunk in enumerate(old_chunks):
                     path = Path(chunk["source"]["file_path"])
                     relative_path = path.relative_to(corpus_dir).as_posix()
@@ -96,13 +99,17 @@ def index(max_chunk_size, method="bm25"):
                 files_to_split = [corpus_dir / path for path in changed + added]
 
         new_texts = chunker.split_texts(files_to_split)
+        new_chunks = []
         for i, text in enumerate(new_texts):
-            chunks.append({
+            new_chunks.append({
                 "text": text,
                 "source": chunker.sources[i].model_dump()
             })
+        chunks.extend(new_chunks)
         all_texts = [chunk["text"] for chunk in chunks]
-        bm25 = chunker.build_bm25(all_texts)
+        if not chunks:
+            raise ValueError("no chunks available to index")
+        # bm25 = chunker.build_bm25(all_texts)
 
         save_dir.mkdir(parents=True, exist_ok=True)
         metadata_path.unlink(missing_ok=True)
@@ -126,8 +133,10 @@ def index(max_chunk_size, method="bm25"):
         else:
             embeddings_path.unlink(missing_ok=True)
 
-        bm25.save(str(bm25_path))
-        with chunks_path.open("w") as file:
+        # bm25.save(str(lexical_path))
+        lexical_index = create_index(lexical_path)
+        add_chunks(lexical_index, new_chunks, removed_paths=removed_paths, rebuild=files_to_split is None)
+        with chunks_path.open("w", encoding="utf-8") as file:
             json.dump(chunks, file, indent=2, ensure_ascii=False)
         with metadata_path.open("w", encoding="utf-8") as file:
             json.dump(status, file, indent=2)
