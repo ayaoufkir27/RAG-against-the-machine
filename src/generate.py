@@ -58,15 +58,10 @@ def load_model():
 
 
 def answer(question, k, method="bm25"):
-    try:
-        context, _ = retrieve(question, k, method=method)
-        tokenizer, model = load_model()
+    context, _ = retrieve(question, k, method=method)
+    tokenizer, model = load_model()
 
-        return generate_answer(question, context, tokenizer, model)
-    except FileNotFoundError:
-        print("Error: a data/processed/ file is missing. Try building the index")  # another error msg?
-    except ValueError as e:
-        print(f"Error: {e}")
+    return generate_answer(question, context, tokenizer, model)
 
 
 def answer_dataset(student_search_results_path, save_directory):
@@ -99,5 +94,11 @@ def answer_dataset(student_search_results_path, save_directory):
         encoding="utf-8"
     )
 
-    print(f"Saved student_search_results_and_answer to {output_path}") # lol
     return output_path
+
+
+def cli_answer_dataset(student_search_results_path, save_directory):
+    output_path = answer_dataset(student_search_results_path, save_directory)
+    if not output_path:
+        return
+    print(f"Saved student_search_results_and_answer to {output_path}")

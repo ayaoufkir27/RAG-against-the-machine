@@ -3,7 +3,6 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter, Language
 from langchain_text_splitters import ExperimentalMarkdownSyntaxTextSplitter
 from .models import MinimalSource
 from tqdm import tqdm
-import bm25s
 
 
 class ChunkText:
@@ -89,12 +88,13 @@ class ChunkText:
         self.chunked_texts.clear()
 
         if files is None:
+            if not self.directory.is_dir():
+                raise ValueError(f"corpus dirctory not found: {self.directory}")
             files = [file for file in self.directory.rglob("*")
                      if file.is_file()
                      and file.suffix in {".py", ".md", ".txt"}]
-        # for file in self.directory.rglob("*"):
-        #     if file.is_file() and file.suffix in [".py", ".md", ".txt"]:
-        #         files.append(file)
+            if not files:
+                raise ValueError("no .py, .md or .txt files found to chunk")
         for file in tqdm(files, desc="Chunking"):
             text = file.read_text(encoding="utf-8")
             docs = self._docs_sources(file, text)
@@ -130,15 +130,3 @@ class ChunkText:
                         tokens.append(part)
 
         return tokens
-
-    def build_bm25(self, chunked_texts):
-        if not chunked_texts:
-            raise ValueError("No chunks available to index")
-
-        tokenized_chunk = []
-        for chunk in chunked_texts:
-            tokenized_chunk.append(self.tokenize(chunk))
-
-        bm25 = bm25s.BM25()
-        bm25.index(tokenized_chunk)
-        return bm25

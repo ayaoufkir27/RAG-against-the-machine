@@ -8,18 +8,22 @@ class MinimalSource(BaseModel):
     first_character_index: int
     last_character_index: int
 
+
 class MinimalSearchResults(BaseModel):
     question_id: str
     question: str
     retrieved_sources: List[MinimalSource]
 
+
 class StudentSearchResults(BaseModel):
     search_results: List[MinimalSearchResults]
     k: int
 
+
 class UnansweredQuestion(BaseModel):
     question_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     question: str
+
 
 class AnsweredQuestion(UnansweredQuestion):
     sources: List[MinimalSource]
@@ -27,6 +31,7 @@ class AnsweredQuestion(UnansweredQuestion):
 
 class RagDataset(BaseModel):
     rag_questions: List[AnsweredQuestion | UnansweredQuestion]
+
 
 class MinimalAnswer(MinimalSearchResults):
     answer: str

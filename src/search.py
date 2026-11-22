@@ -5,9 +5,10 @@ from tqdm import tqdm
 from sentence_transformers import SentenceTransformer
 from .retriever import retrieve, load_index
 from .models import RagDataset, MinimalSearchResults, StudentSearchResults
+from pydantic import ValidationError
 
 
-def search(question, k, method="bm25"):
+def search(question: str, k: int, method: str = "bm25"):
     try:
         _, sources = retrieve(question, k, method=method)
         for n, source in enumerate(sources, start=1):
@@ -17,15 +18,19 @@ def search(question, k, method="bm25"):
             print(f"last_character_index: {source.last_character_index}")
             print()
     except FileNotFoundError:
-        print("Error: a data/processed/ file is missing. Try building the index")
+        print("Error: not all index files were found. build index first")
     except ValueError as e:
         print(f"Error: {e}")
 
 
-def search_dataset(dataset_path, k, save_directory, method="bm25"):
+def search_dataset(dataset_path: str, k: int, save_directory: str, method: str = "bm25"):
     try:
+        if not isinstance(dataset_path, str):
+            raise ValueError("dataset_path must be a string")
+        if not isinstance(save_directory, str):
+            raise ValueError("save_directory must be a string")
         if type(k) is not int or k <= 0:
-            raise ValueError("k must be greater than 0")
+            raise ValueError("k must be an integer greater than 0")
         dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
         index_dir = Path("data/processed/")
         bm25 = None
@@ -59,7 +64,21 @@ def search_dataset(dataset_path, k, save_directory, method="bm25"):
         output_path = save_dir / Path(dataset_path).name
         output_path.write_text(results.model_dump_json(indent=2), encoding="utf-8")
 
-        print(f"Saved {method} student_search_results to {output_path}") # consider removing this. output_path is printed twice with fire
         return output_path
+
     except ValueError as e:
         print(f"Error: {e}")
+        return None
+    except FileNotFoundError as e:
+        print(f"Error: {e}")
+        return None
+    except ValidationError as e:
+        print(f"Error: {e}")  # needs formatting
+        return None
+
+
+def cli_search_dataset(dataset_path: str, k: int, save_directory: str, method: str = "bm25"):
+    output_path = search_dataset(dataset_path, k, save_directory, method=method)
+    if output_path is None:
+        return
+    print(f"Saved {method} student_search_results to {output_path}")

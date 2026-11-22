@@ -9,6 +9,8 @@ from .lexical_search import create_index, add_chunks
 def corpus_status(corpus, max_chunk_size):
     files = {}
 
+    if not corpus.is_dir():
+        raise ValueError(f"corpus directoy not found: {corpus}")
     for file in corpus.rglob("*"):
         if not file.is_file():
             continue
@@ -55,7 +57,7 @@ def index(max_chunk_size=2000, method="bm25"):
         if method not in {"bm25", "semantic", "hybrid"}:
             raise ValueError("method must be bm25, semantic or hybrid")
 
-        corpus_dir = Path("data/raw/vllm-0.10.1")
+        corpus_dir = Path("data/raw/")
         save_dir = Path("data/processed/")
         metadata_path = save_dir / "index_metadata.json"
         chunks_path = save_dir / "chunks.json"
@@ -109,7 +111,6 @@ def index(max_chunk_size=2000, method="bm25"):
         all_texts = [chunk["text"] for chunk in chunks]
         if not chunks:
             raise ValueError("no chunks available to index")
-        # bm25 = chunker.build_bm25(all_texts)
 
         save_dir.mkdir(parents=True, exist_ok=True)
         metadata_path.unlink(missing_ok=True)
@@ -133,7 +134,6 @@ def index(max_chunk_size=2000, method="bm25"):
         else:
             embeddings_path.unlink(missing_ok=True)
 
-        # bm25.save(str(lexical_path))
         lexical_index = create_index(lexical_path)
         add_chunks(lexical_index, new_chunks, removed_paths=removed_paths, rebuild=files_to_split is None)
         with chunks_path.open("w", encoding="utf-8") as file:
