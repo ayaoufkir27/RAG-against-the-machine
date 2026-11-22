@@ -4,12 +4,10 @@ from .generate import answer, cli_answer_dataset
 from .evaluate import evaluate
 from .api import run_api
 import fire
-import time
 import sys
 
 
 if __name__ == "__main__":
-    start = time.time()
     try:
         fire.Fire({
             "index": index,
@@ -33,5 +31,3 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"Error: {e}")
         sys.exit()
-    end = time.time()
-    print(end - start)

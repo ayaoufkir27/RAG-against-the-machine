@@ -29,6 +29,7 @@ class AnsweredQuestion(UnansweredQuestion):
     sources: List[MinimalSource]
     answer: str
 
+
 class RagDataset(BaseModel):
     rag_questions: List[AnsweredQuestion | UnansweredQuestion]
 

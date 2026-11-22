@@ -4,6 +4,8 @@ from .models import MinimalSource
 import numpy as np
 from sentence_transformers import SentenceTransformer
 import tantivy
+from typing import Any
+from numpy.typing import NDArray
 from .lexical_search import search_index, register_tokenizer
 
 
@@ -20,7 +22,7 @@ def rrf(bm25_list: list[int], semantic_list: list[int], k: int) -> list[int]:
         previous_score = total.get(chunk, 0)
         total[chunk] = previous_score + contribution(rank)
 
-    total_indexes = sorted(total, key=total.get, reverse=True)
+    total_indexes = sorted(total, key=lambda chunk: total[chunk], reverse=True)
     return total_indexes[:k]
 
 
@@ -33,11 +35,11 @@ def context_from_sources(sources: list[MinimalSource]) -> str:
         context += f"Source {n}: {source.file_path}\n"
         context += text[start:end]
         context += "\n\n"
-    
+
     return context
 
 
-def load_index():
+def load_index() -> tuple[list[dict[str, Any]], tantivy.Index]:
     save_dir = Path("data/processed/")
     with (save_dir / "chunks.json").open("r", encoding="utf-8") as file:
         chunks = json.load(file)
@@ -47,7 +49,10 @@ def load_index():
     return chunks, lexical_index
 
 
-def load_search(question, lexical_index, chunks, k):
+def load_search(question: str,
+                lexical_index: tantivy.Index,
+                chunks: list[dict[str, object]],
+                k: int) -> list[int]:
     chunk_ids = search_index(lexical_index, question, k)
 
     positions = {}
@@ -61,7 +66,13 @@ def load_search(question, lexical_index, chunks, k):
     return top_indexes
 
 
-def retrieve(question, k, chunks=None, bm25=None, method="bm25", embeddings=None, model=None):
+def retrieve(question: str,
+             k: int,
+             chunks: list[dict[str, object]] | None = None,
+             bm25: tantivy.Index | None = None,
+             method: str = "bm25",
+             embeddings: NDArray[np.float32] | None = None,
+             model: SentenceTransformer | None = None):
     if not isinstance(question, str):
         raise ValueError("query must be a str")
     if not question.strip():
@@ -80,8 +91,13 @@ def retrieve(question, k, chunks=None, bm25=None, method="bm25", embeddings=None
             cache = json.load(file)
 
     for entry in cache:
-        if entry["question"] == question and entry["k"] == k and entry.get("method") == method:
-            sources = [MinimalSource.model_validate(source) for source in entry["retrieved_sources"]]
+        if (
+            entry["question"] == question
+            and entry["k"] == k
+            and entry.get("method") == method
+        ):
+            sources = [MinimalSource.model_validate(source)
+                       for source in entry["retrieved_sources"]]
             return context_from_sources(sources), sources
     if chunks is None:
         with open(save_dir / "chunks.json", "r", encoding="utf-8") as file:
@@ -89,7 +105,9 @@ def retrieve(question, k, chunks=None, bm25=None, method="bm25", embeddings=None
     if not chunks:
         raise ValueError("No chunks available. Rebuild the index.")
     if k > len(chunks):
-        raise ValueError(f"maximum k for this index is {len(chunks)}")
+        raise ValueError(f"Warning: requested {k} sources, "
+                         f"but the index contains only {len(chunks)} chunks. "
+                         f"searching up to {len(chunks)}\n")
 
     top_chunks = k
     if method == "hybrid":
@@ -103,12 +121,16 @@ def retrieve(question, k, chunks=None, bm25=None, method="bm25", embeddings=None
         bm25_indexes = load_search(question, bm25, chunks, top_chunks)
     if method in {"semantic", "hybrid"}:
         if embeddings is None:
-            embeddings = np.load(save_dir / "embeddings.npy")            
+            embeddings = np.load(save_dir / "embeddings.npy")
         if len(embeddings) != len(chunks):
-            raise ValueError("embeddings and chunks do not match. rebuild index.")
+            raise ValueError("embeddings and chunks do not match. "
+                             "rebuild index.")
         if model is None:
-            model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
-        question_embedding = model.encode(question, normalize_embeddings=True, show_progress_bar=False)
+            model = SentenceTransformer(
+                "sentence-transformers/all-MiniLM-L6-v2",
+                device="cpu")
+        question_embedding = model.encode(
+            question, normalize_embeddings=True, show_progress_bar=False)
         scores = embeddings @ question_embedding
         semantic_indexes = scores.argsort()[::-1][:top_chunks]
     if method == "bm25":
@@ -123,7 +145,10 @@ def retrieve(question, k, chunks=None, bm25=None, method="bm25", embeddings=None
         sources.append(MinimalSource.model_validate(chunks[index]["source"]))
     context = context_from_sources(sources)
 
-    cache.append({"question": question, "k": k, "method": method,"retrieved_sources": [source.model_dump() for source in sources]})
+    cache.append({"question": question,
+                  "k": k, "method": method,
+                  "retrieved_sources": [source.model_dump()
+                                        for source in sources]})
     with open(cache_path, "w", encoding="utf-8") as file:
         json.dump(cache, file, indent=2, ensure_ascii=False)
 

@@ -80,4 +80,4 @@ def api_answer_dataset(student_search_results_path: str, save_directory: str):
 
 def run_api():
     webbrowser.open("http://127.0.0.1:8000/docs")
-    uvicorn.run("src.api:app", reload=True)
+    uvicorn.run("src.api:app")

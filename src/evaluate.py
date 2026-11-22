@@ -1,7 +1,7 @@
 from pathlib import Path
 from .models import RagDataset, StudentSearchResults, AnsweredQuestion
 from tqdm import tqdm
-from pydantic import ValidationError
+# from pydantic import ValidationError
 
 
 def sources_match(expected, retrieved):
@@ -71,5 +71,5 @@ def evaluate(student_search_results_path, dataset_path):
         print(f"Questions tested: {tested}")
     except FileNotFoundError as e:
         print(f"Error: file not found: {e.filename}")
-    except ValidationError as e:
-        print(f"Error: {e}")
+    # except ValidationError as e:
+    #     print(f"Error: {e}")
