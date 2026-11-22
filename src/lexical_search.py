@@ -18,6 +18,7 @@ def create_schema():
     builder.add_text_field("chunk_id", stored=True, tokenizer_name="raw")
     builder.add_text_field("file_path", stored=True, tokenizer_name="raw")
     builder.add_text_field("content", stored=False, tokenizer_name="custom_tokens")
+    builder.add_text_field("path_text", stored=False, tokenizer_name="custom_tokens")
 
     return builder.build()
 
@@ -44,8 +45,10 @@ def add_chunks(index, chunks, removed_paths=None, rebuild=False):
         chunk_id = str(uuid4())
         chunk["chunk_id"] = chunk_id
 
-        tokens = ChunkText.tokenize(chunk["text"])
-        document = tantivy.Document(chunk_id=chunk_id, file_path=chunk["source"]["file_path"], content=" ".join(tokens))
+        file_path = chunk["source"]["file_path"]
+        content_tokens = ChunkText.tokenize(chunk["text"])
+        path_tokens = ChunkText.tokenize(file_path)
+        document = tantivy.Document(chunk_id=chunk_id, file_path=chunk["source"]["file_path"], content=" ".join(content_tokens), path_text=" ".join(path_tokens))
 
         writer.add_document(document)
 
@@ -67,8 +70,11 @@ def search_index(index, question, k):
 
     subqueries = []
     for token in tokens:
-        term_query = tantivy.Query.term_query(index.schema, "content", token)
-        subqueries.append((tantivy.Occur.Should, term_query))
+        content_query = tantivy.Query.term_query(index.schema, "content", token)
+        path_query = tantivy.Query.term_query(index.schema, "path_text", token)
+        path_query = tantivy.Query.boost_query(path_query, 0.8) # 0.8 is the best so far code=70.7% docs=84%
+        subqueries.append((tantivy.Occur.Should, content_query))
+        subqueries.append((tantivy.Occur.Should, path_query))
     query = tantivy.Query.boolean_query(subqueries)
     searcher = index.searcher()
     results = searcher.search(query, limit=k)
