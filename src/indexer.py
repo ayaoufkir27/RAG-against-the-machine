@@ -3,10 +3,11 @@ from pathlib import Path
 import json
 from sentence_transformers import SentenceTransformer
 import numpy as np
+from typing import Any
 from .lexical_search import create_index, add_chunks
 
 
-def corpus_status(corpus: Path, max_chunk_size: int) -> dict[str, int | dict[str, int]]:
+def corpus_status(corpus: Path, max_chunk_size: int) -> dict[str, Any]:
     files = {}
 
     if not corpus.is_dir():
@@ -26,7 +27,7 @@ def corpus_status(corpus: Path, max_chunk_size: int) -> dict[str, int | dict[str
     }
 
 
-def check_files_status(previous_files, current_files):
+def check_files_status(previous_files: dict[str, int], current_files: dict[str, int]):
     changed_files = []
     added_files = []
     deleted_files = []
@@ -50,7 +51,7 @@ def vector_index(chunked_texts: list[str], save_dir: Path) -> None:
     np.save(save_dir / "embeddings.npy", embeddings)
 
 
-def index(max_chunk_size: int = 2000, method: str = "bm25"):
+def index(max_chunk_size: int = 2000, method: str = "bm25") -> None:
     if type(max_chunk_size) is not int:
         raise ValueError("max_chunk_size must be an integer")
     if method not in {"bm25", "semantic", "hybrid"}:

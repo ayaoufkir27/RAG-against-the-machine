@@ -26,9 +26,9 @@ Answer:
 
 def generate_answer(question, context, tokenizer, model):
     prompt_text = prompt(context, question)
-    device = model.device
-
+    # device = model.device
     messages = [{"role": "user", "content": prompt_text}]
+
     inputs = tokenizer.apply_chat_template(
         messages,
         tokenize=True,
@@ -36,11 +36,19 @@ def generate_answer(question, context, tokenizer, model):
         return_tensors="pt",
         enable_thinking=False,
         return_dict=True
-    ).to(device)
-    with torch.inference_mode():
-        outputs = model.generate(**inputs, max_new_tokens=250)
+    )
 
     input_len = inputs["input_ids"].shape[1]
+    max_new_tokens = 250
+    context_limit = model.config.max_position_embeddings
+    max_input_tokens = context_limit - max_new_tokens
+    print(f"input tokens: {input_len}; model input budget: {max_input_tokens}")
+
+    if input_len > max_input_tokens:
+        raise ValueError(f"Prompt has {input_len} tokens; input limit is {max_input_tokens}. reduce k.")
+    inputs = inputs.to(model.device)
+    with torch.inference_mode():
+        outputs = model.generate(**inputs, max_new_tokens=max_new_tokens)
     generated = outputs[0][input_len:]
     return tokenizer.decode(generated, skip_special_tokens=True)
 
