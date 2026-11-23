@@ -8,6 +8,21 @@ from .lexical_search import create_index, add_chunks
 
 
 def corpus_status(corpus: Path, max_chunk_size: int) -> dict[str, Any]:
+    """Collect modification timestamps for supported corpus files.
+
+    Args:
+        corpus: Root directory to scan recursively for Python, Markdown,
+            and text files.
+        max_chunk_size: Chunk size to include in the saved configuration.
+
+    Returns:
+        A dictionary containing max_chunk_size and a files dictionary
+        mapping relative file paths to modification times in nanoseconds.
+
+    Raises:
+        ValueError: If the corpus directory does not exist.
+        OSError: If file metadata cannot be accessed.
+    """
     files = {}
 
     if not corpus.is_dir():
@@ -27,7 +42,21 @@ def corpus_status(corpus: Path, max_chunk_size: int) -> dict[str, Any]:
     }
 
 
-def check_files_status(previous_files: dict[str, int], current_files: dict[str, int]):
+def check_files_status(
+        previous_files: dict[str, int],
+        current_files: dict[str, int]
+        ) -> tuple[list[str], list[str], list[str]]:
+    """Identify changed, added, and deleted corpus files.
+
+    Args:
+        previous_files: Previously saved relative paths and modification
+            timestamps.
+        current_files: Current relative paths and modification timestamps.
+
+    Returns:
+        Three lists of relative paths: changed files, added files,
+        and deleted files, in that order.
+    """
     changed_files = []
     added_files = []
     deleted_files = []
@@ -46,12 +75,61 @@ def check_files_status(previous_files: dict[str, int], current_files: dict[str, 
 
 
 def vector_index(chunked_texts: list[str], save_dir: Path) -> None:
-    model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
-    embeddings = model.encode(chunked_texts, normalize_embeddings=True, show_progress_bar=True)
+    """Generate normalized chunk embeddings and save them to disk.
+
+    Uses all-MiniLM-L6-v2 on the CPU. Embedding rows follow the order
+    of the supplied chunk texts.
+
+    Args:
+        chunked_texts: Chunk texts to encode.
+        save_dir: Existing directory where embeddings.npy will be saved.
+
+    Returns:
+        None.
+
+    Raises:
+        OSError: If model files cannot be loaded or embeddings cannot
+            be saved.
+        RuntimeError: If model loading or encoding fails.
+    """
+    model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2",
+                                device="cpu")
+    embeddings = model.encode(chunked_texts,
+                              normalize_embeddings=True,
+                              show_progress_bar=True)
     np.save(save_dir / "embeddings.npy", embeddings)
 
 
 def index(max_chunk_size: int = 2000, method: str = "bm25") -> None:
+    """Build or update retrieval indexes from data/raw/.
+
+    Saves chunks, a Tantivy lexical index, and corpus metadata under
+    data/processed/. Semantic and hybrid methods also create embeddings.
+
+    Reuses unchanged chunks when saved metadata and indexes permit an
+    incremental update. Replaces chunks from changed files, adds new
+    files, and removes deleted files. Reuses matching embedding rows
+    when available.
+
+    Clears cached query results when updating the index. Returns early
+    when no files changed and the required indexes already exist.
+
+    Args:
+        max_chunk_size: Maximum chunk size in characters, between 1
+            and 2000. Defaults to 2000.
+        method: Retrieval method: bm25, semantic, or hybrid.
+            A lexical index is maintained for every method.
+
+    Returns:
+        None. Prints whether the saved index was reused or updated.
+
+    Raises:
+        ValueError: If arguments are invalid, the corpus is missing,
+            no chunks are available, or saved data cannot be decoded.
+        OSError: If required files cannot be accessed or saved.
+        UnicodeDecodeError: If an input text file is not valid UTF-8.
+        RuntimeError: If model execution or index writing fails.
+    """
     if type(max_chunk_size) is not int:
         raise ValueError("max_chunk_size must be an integer")
     if method not in {"bm25", "semantic", "hybrid"}:
@@ -74,14 +152,22 @@ def index(max_chunk_size: int = 2000, method: str = "bm25") -> None:
     kept_indexes = []
     removed_paths = []
 
-    if metadata_path.is_file() and chunks_path.is_file() and (lexical_path / "meta.json").is_file():
+    if (
+        metadata_path.is_file()
+        and chunks_path.is_file()
+        and (lexical_path / "meta.json").is_file()
+    ):
         with open(metadata_path, "r", encoding="utf-8") as file:
             previous_status = json.load(file)
 
         if previous_status["max_chunk_size"] == max_chunk_size:
-            changed, added, deleted = check_files_status(previous_status["files"], status["files"])
+            changed, added, deleted = check_files_status(
+                previous_status["files"], status["files"])
 
-            if not changed and not added and not deleted and (not needs_vectors or embeddings_path.is_file()):
+            if (
+                not changed and not added and not deleted
+                and (not needs_vectors or embeddings_path.is_file())
+            ):
                 print("Reusing saved index.")
                 return
 
@@ -127,15 +213,20 @@ def index(max_chunk_size: int = 2000, method: str = "bm25") -> None:
                 vectors = old_vectors[kept_indexes]
 
                 if new_texts:
-                    model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
-                    new_vectors = model.encode(new_texts, normalize_embeddings=True, show_progress_bar=True)
+                    model = SentenceTransformer(
+                        "sentence-transformers/all-MiniLM-L6-v2",
+                        device="cpu")
+                    new_vectors = model.encode(
+                        new_texts, normalize_embeddings=True,
+                        show_progress_bar=True)
                     vectors = np.concatenate([vectors, new_vectors], axis=0)
                 np.save(embeddings_path, vectors)
     else:
         embeddings_path.unlink(missing_ok=True)
 
     lexical_index = create_index(lexical_path)
-    add_chunks(lexical_index, new_chunks, removed_paths=removed_paths, rebuild=files_to_split is None)
+    add_chunks(lexical_index, new_chunks, removed_paths=removed_paths,
+               rebuild=files_to_split is None)
     with chunks_path.open("w", encoding="utf-8") as file:
         json.dump(chunks, file, indent=2, ensure_ascii=False)
     with metadata_path.open("w", encoding="utf-8") as file:

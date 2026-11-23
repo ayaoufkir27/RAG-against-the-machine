@@ -1,10 +1,23 @@
 from pathlib import Path
-from .models import RagDataset, StudentSearchResults, AnsweredQuestion
-from tqdm import tqdm
-# from pydantic import ValidationError
+from .models import (
+    RagDataset, StudentSearchResults,
+    AnsweredQuestion, MinimalSource)
+from tqdm import tqdm  # type: ignore[import-untyped]
 
 
-def sources_match(expected, retrieved):
+def sources_match(expected: MinimalSource,
+                  retrieved: MinimalSource) -> bool:
+    """Check whether two sources refer to sufficiently overlapping text.
+
+    Args:
+        expected: Ground-truth source location.
+        retrieved: Retrieved source location.
+
+    Returns:
+        True if both sources have the same file path and their character
+        spans have an intersection-over-union of at least 0.05.
+        Returns False otherwise.
+    """
     if expected.file_path != retrieved.file_path:
         return False
     start = max(expected.first_character_index,
@@ -24,7 +37,20 @@ def sources_match(expected, retrieved):
     return iou >= 0.05
 
 
-def recall_at_k(expected_sources, retrieved_sources, k):
+def recall_at_k(expected_sources: list[MinimalSource],
+                retrieved_sources: list[MinimalSource],
+                k: int) -> float:
+    """Calculate the fraction of expected sources found in the top k results.
+
+    Args:
+        expected_sources: Ground-truth sources for one question.
+        retrieved_sources: Retrieved sources in ranking order.
+        k: Maximum number of retrieved sources to examine.
+
+    Returns:
+        Recall between 0.0 and 1.0. Returns 0.0 if there are no expected
+        sources or k is not positive.
+    """
     if not expected_sources or k <= 0:
         return 0.0
 
@@ -38,38 +64,52 @@ def recall_at_k(expected_sources, retrieved_sources, k):
     return found / len(expected_sources)
 
 
-def evaluate(student_search_results_path, dataset_path):
-    try:
-        if not isinstance(student_search_results_path, str):
-            raise ValueError(f"student_search_results_path should be a string")
-        if not isinstance(dataset_path, str):
-            raise ValueError(f"dataset_path should be a string")
-        dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
-        results = StudentSearchResults.model_validate_json(
-            Path(student_search_results_path).read_text())
+def evaluate(student_search_results_path: str, dataset_path: str) -> None:
+    """Evaluate saved search results and print average recall at k.
 
-        total_recall = 0.0
-        tested = 0
-        for item in tqdm(dataset.rag_questions,
-                        desc=f"Testing recall@{results.k}"):
-            if not isinstance(item, AnsweredQuestion) or not item.sources:
-                continue
+    Questions are matched by their IDs. Only answered questions with
+    expected sources are evaluated. Missing search results contribute
+    zero recall.
 
-            retrieved_sources = []
-            for result in results.search_results:
-                if result.question_id == item.question_id:
-                    retrieved_sources = result.retrieved_sources
-                    break
+    Args:
+        student_search_results_path: Path to the search results JSON file.
+        dataset_path: Path to the dataset JSON file with expected sources.
 
-            total_recall += recall_at_k(item.sources, retrieved_sources, results.k)
-            tested += 1
+    Returns:
+        None.
 
-        if tested == 0:
-            print("no questions with expectes sources to evaluate")
-            return
-        print(f"\nAverage recall@{results.k}: {total_recall / tested:.1%}")
-        print(f"Questions tested: {tested}")
-    except FileNotFoundError as e:
-        print(f"Error: file not found: {e.filename}")
-    # except ValidationError as e:
-    #     print(f"Error: {e}")
+    Raises:
+        ValueError: If a path argument is not a string, JSON data fails
+            validation, or no questions have expected sources.
+        OSError: If an input file cannot be read.
+        UnicodeDecodeError: If an input file is not valid UTF-8.
+    """
+    if not isinstance(student_search_results_path, str):
+        raise ValueError("student_search_results_path should be a string")
+    if not isinstance(dataset_path, str):
+        raise ValueError("dataset_path should be a string")
+    dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
+    results = StudentSearchResults.model_validate_json(
+        Path(student_search_results_path).read_text())
+
+    total_recall = 0.0
+    tested = 0
+    for item in tqdm(dataset.rag_questions,
+                     desc=f"Testing recall@{results.k}"):
+        if not isinstance(item, AnsweredQuestion) or not item.sources:
+            continue
+
+        retrieved_sources = []
+        for result in results.search_results:
+            if result.question_id == item.question_id:
+                retrieved_sources = result.retrieved_sources
+                break
+
+        total_recall += recall_at_k(item.sources, retrieved_sources, results.k)
+        tested += 1
+
+    if tested == 0:
+        print("no questions with expectes sources to evaluate")
+        return
+    print(f"\nAverage recall@{results.k}: {total_recall / tested:.1%}")
+    print(f"Questions tested: {tested}")

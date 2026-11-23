@@ -3,7 +3,7 @@ from .search import search, cli_search_dataset
 from .generate import answer, cli_answer_dataset
 from .evaluate import evaluate
 from .api import run_api
-import fire
+import fire  # type: ignore[import-untyped]
 import sys
 
 
@@ -23,11 +23,13 @@ if __name__ == "__main__":
         sys.exit(1)
     except ValueError as e:
         print(f"Error: {e}")
+        sys.exit(1)
     except OSError as e:
         print(f"Error: file operation failed: {e}")
         sys.exit(1)
     except KeyboardInterrupt:
-        sys.exit()
+        print("Operation cancelled.")
+        sys.exit(130)
     except Exception as e:
         print(f"Error: {e}")
-        sys.exit()
+        sys.exit(1)

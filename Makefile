@@ -6,14 +6,15 @@ install:
 	$(UV) sync
 
 run:
-	@$(UV) run $(PYTHON) -m $(SRC)
+	@$(UV) run $(PYTHON) -m $(SRC) $(ARGS)
 
 debug:
-	$(PYTHON) -m pdb $(SRC)
+	$(UV) run $(PYTHON) -m pdb -m $(SRC) $(ARGS)
 
 clean:
-	rm -rf src/__pycache__
+	@rm -rf src/__pycache__
+	@rm -rf src/.mypy_cache
 
-# lint:
-# 	@flake8 . --exclude=
-# 	@mypy .  --exclude '' --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs 
+lint:
+	@$(UV) run flake8 $(SRC)/
+	@$(UV) run mypy $(SRC)/

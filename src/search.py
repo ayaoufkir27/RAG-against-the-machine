@@ -8,7 +8,26 @@ from .models import RagDataset, MinimalSearchResults, StudentSearchResults
 
 
 def search(question: str, k: int, method: str = "bm25") -> None:
+    """Retrieve sources for a question and print their locations.
+
+    Args:
+        question: Nonempty question to search for.
+        k: Maximum number of sources to retrieve.
+        method: Retrieval method: bm25, semantic, or hybrid.
+
+    Returns:
+        None. Prints each source's file path and character offsets.
+
+    Raises:
+        ValueError: If inputs or saved retrieval data are invalid.
+        OSError: If required files cannot be read or the query cache
+            cannot be written.
+        RuntimeError: If embedding model loading or execution fails.
+    """
     _, sources = retrieve(question, k, method=method)
+    if not sources:
+        print("No matching sources found.")
+        return
     for n, source in enumerate(sources, start=1):
         print(f"Source {n}:")
         print(f"file_path: {source.file_path}")
@@ -20,6 +39,29 @@ def search(question: str, k: int, method: str = "bm25") -> None:
 def search_dataset(dataset_path: str,
                    k: int, save_directory: str,
                    method: str = "bm25") -> Path:
+    """Retrieve sources for dataset questions and save the results.
+
+    Loads the resources required by the selected retrieval method once
+    and reuses them across questions. Saves results as JSON using the
+    input dataset's filename.
+
+    Args:
+        dataset_path: Path to a JSON dataset containing questions.
+        k: Maximum number of sources to retrieve per question.
+        save_directory: Directory where retrieval results will be saved.
+            Created if it does not exist.
+        method: Retrieval method: bm25, semantic, or hybrid.
+
+    Returns:
+        Path to the saved StudentSearchResults JSON file.
+
+    Raises:
+        ValueError: If arguments, dataset contents, or saved retrieval
+            data are invalid, or retrieval fails validation.
+        OSError: If required files cannot be read or output files
+            cannot be written.
+        RuntimeError: If embedding model loading or execution fails.
+    """
     if not isinstance(dataset_path, str):
         raise ValueError("dataset_path must be a string")
     if not isinstance(save_directory, str):
@@ -47,13 +89,9 @@ def search_dataset(dataset_path: str,
 
     search_results = []
     for item in tqdm(dataset.rag_questions, desc="Searching"):
-        try:
-            _, sources = retrieve(item.question, k,
-                                  chunks=chunks, bm25=bm25, method=method,
-                                  embeddings=embeddings, model=model)
-        except ValueError as e:
-            print(f"Error: {e}")
-            return
+        _, sources = retrieve(item.question, k, chunks=chunks,
+                              bm25=bm25, method=method,
+                              embeddings=embeddings, model=model)
         result = MinimalSearchResults(question_id=item.question_id,
                                       question=item.question,
                                       retrieved_sources=sources)
@@ -71,6 +109,24 @@ def search_dataset(dataset_path: str,
 def cli_search_dataset(dataset_path: str,
                        k: int, save_directory: str,
                        method: str = "bm25") -> None:
+    """Run dataset retrieval and print the saved results path.
+
+    Args:
+        dataset_path: Path to the questions dataset JSON file.
+        k: Maximum number of sources to retrieve per question.
+        save_directory: Directory where retrieval results will be saved.
+        method: Retrieval method: bm25, semantic, or hybrid.
+
+    Returns:
+        None. Prints a success message after results are saved.
+
+    Raises:
+        ValueError: If arguments, dataset contents, or retrieval data
+            are invalid.
+        OSError: If required files cannot be read or output files
+            cannot be written.
+        RuntimeError: If embedding model loading or execution fails.
+    """
     output_path = search_dataset(dataset_path, k,
                                  save_directory, method=method)
     print(f"Saved {method} student_search_results to {output_path}")
