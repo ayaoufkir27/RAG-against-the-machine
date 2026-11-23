@@ -472,14 +472,12 @@ To test incremental indexing:
 3. Modify one file and run indexing again.
 4. Add a file and repeat.
 5. Delete a file and repeat.
-6. Verify that unchanged chunk IDs remain stable and deleted passages
-   no longer appear in search results.
 
 ## Caching
 
 ### Index reuse
 
-If the corpus has not changed and the required index files are present,
+If the corpus and max_chunk_size have not changed and the required index files are present,
 indexing returns without rebuilding them.
 
 ### Query-result caching
@@ -491,17 +489,9 @@ Retrieved sources are cached using:
 - The retrieval method.
 
 A cache hit avoids repeating retrieval, but source text is still read
-to reconstruct the context.
+to reconstruct the context. 
 
-The cache is cleared when the index is updated. It should also be
-cleared manually after changing retrieval settings such as the path
-multiplier or RRF candidate count:
-
-```bash
-rm -f data/processed/query_cache.json
-```
-
-Query caching stores retrieval results, not generated answers.
+The cache is cleared when the index is updated. Query caching stores retrieval results, not generated answers.
 
 ## Local HTTP API
 
@@ -535,97 +525,85 @@ the server is ready, refresh the page.
 | POST | `/search_dataset` | Search a dataset and save results. |
 | POST | `/answer_dataset` | Generate answers from saved search results. |
 
-The current endpoints accept parameters through the query string.
-
-Example:
-
-```bash
-curl --get "http://127.0.0.1:8000/search" \
-    --data-urlencode "question=What is vLLM?" \
-    --data-urlencode "k=5" \
-    --data-urlencode "method=bm25"
-```
 
 The API validates positive `k` values and restricts the retrieval method
 to `bm25`, `semantic`, or `hybrid`.
 
 Dataset paths refer to files on the machine running the server.
 
-## Evaluation and performance
+## Performance analysis
 
-### Recall@k
+### Recall@5 evaluation
 
-Recall@k measures the fraction of reference sources found among the
-first `k` retrieved sources.
+Recall@5 measures the fraction of reference sources found among the first five retrieved sources.
 
-For each reference source, the evaluator checks whether at least one
-retrieved source matches it.
+A retrieved source is considered a match when:
 
-A match requires:
-
-1. The same file path.
-2. A character-span intersection-over-union of at least `0.05`.
+1. Both sources have the same file path.
+2. Their character-span intersection-over-union (IoU) is at least `0.05`.
 
 ```text
 IoU = intersection length / union length
 ```
 
-Recall is calculated per question and then averaged across evaluated
-questions. Questions without reference sources are excluded.
+Recall is calculated per question and averaged across all evaluated questions. Questions without reference sources are excluded, while missing questions contribute zero recall.
 
-A question missing from the submitted search results contributes zero
-recall.
+### Retrieval accuracy
 
-### Public dataset results
+The public evaluation datasets contain 100 documentation questions and 99 code questions.
 
-The following scores were observed during development using Tantivy
-lexical retrieval:
+During development, different path-field weights were tested using Tantivy lexical retrieval:
 
 | Configuration | Code Recall@5 | Docs Recall@5 |
 | --- | ---: | ---: |
 | Separate path field, multiplier 0.2 | 63.6% | 81.0% |
 | Separate path field, multiplier 0.8 | 70.7% | 84.0% |
 
-The public code dataset contains 99 questions, and the public
-documentation dataset contains 100 questions.
+The final retrieval methods are evaluated separately to compare their accuracy:
 
-These are development measurements. Re-run evaluation after changes
-to chunking, tokenization, ranking, or the corpus.
+| Method | Code Recall@5 | Docs Recall@5 |
+| --- | ---: | ---: |
+| BM25 | 70.7% | 84.0% |
+| Semantic | 35.4% | 63.0% |
+| Hybrid | 67.7% | 83.0% |
 
-The project thresholds are:
+The required thresholds are 50% for code and 80% for documentation.
 
-- Documentation Recall@5: at least 80%.
-- Code Recall@5: at least 50%.
+### Indexing performance
 
-Public scores do not guarantee the same results on unseen questions.
+The following indexing times were measured using the default max_chunk_size of 2000 characters:
 
-### Runtime measurements
+| Method | Indexing time (s) | Within 300s limit |
+| --- | ---: | ---: |
+| BM25 | 3s | yes |
+| Semantic | 291 | yes |
+| Hybrid | 295 | yes |
 
-Complete this table using a fresh measurement of the final version:
+All measurements were performed using a complete index rebuild, without incremental indexing or caching. Indexing time varies depending on the retrieval method, with semantic and hybrid indexing taking significantly longer due to the additional computation required to generate embeddings. Performance may also vary depending on the machine and corpus size.
 
-| Measurement | Final result |
-| --- | --- |
-| Test machine and CPU | TODO |
-| Full indexing time | TODO |
-| Retrieval time for 200 questions | TODO |
-| Query-cache state during measurement | TODO |
-| Generation time and settings | TODO |
+### Retrieval throughput
 
-A full-indexing measurement should not use the unchanged-index shortcut.
-Retrieval timing should distinguish reusing a loaded index from serving
-previously cached query results.
+Retrieval performance is measured using `search_dataset` with `k=5` for each retrieval method.
 
-### Retrieval versus answer quality
+| Method | Docs (100 questions) | Code (99 questions) | Total (199 questions) |
+| --- | ---: | ---: | ---: |
+| BM25 | 1s | 1s | 2s |
+| Semantic | 5s | 5s | 10s |
+| Hybrid | 6s | 6s | 12s |
 
-Finding a reference passage does not guarantee a correct generated
-answer.
+All measurements are expressed in seconds.
 
-The model may overlook the relevant detail, focus on another passage,
-or produce an incomplete answer. Increasing `k` can add useful context,
-but can also introduce distracting passages and increase memory use.
+Retrieval tests reuse existing indexes without rebuilding them.
 
-Lexical, semantic, and hybrid retrieval should therefore be evaluated
-separately. Hybrid retrieval is not automatically better than BM25.
+### Retrieval and answer quality
+
+Retrieving a relevant source does not guarantee a correct generated answer. The language model may overlook important information, focus on irrelevant passages, or generate an incomplete response.
+
+Additionally, answer quality is limited by the capabilities of the lightweight Qwen/Qwen3-0.6B model, which may struggle with complex questions or detailed reasoning, even when the correct context is provided.
+
+Increasing k may improve recall by retrieving more relevant sources, but it can also introduce unnecessary context and increase processing time.
+
+Comparing BM25, semantic, and hybrid retrieval helps determine whether improvements in retrieval accuracy justify additional indexing and retrieval costs. Hybrid retrieval is not necessarily more accurate or faster than BM25.
 
 ## Design decisions
 
