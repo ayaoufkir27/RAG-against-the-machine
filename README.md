@@ -4,14 +4,11 @@
 
 ## Description
 
-RAG against the machine is a local Retrieval-Augmented Generation system
-for answering questions about the vLLM source code and documentation.
+RAG against the machine is a local Retrieval-Augmented Generation system for answering questions about the vLLM source code and documentation.
 
-Instead of relying only on a language model's existing knowledge, the
-system searches a local corpus for relevant passages and supplies them
-to the model as context.
+Instead of relying only on a language model's existing knowledge, the system searches a local corpus for relevant passages and supplies them to the model as context.
 
-The project implements the complete pipeline:
+The project implements the following pipeline:
 
 1. Read and split source files into chunks.
 2. Build searchable indexes.
@@ -19,8 +16,7 @@ The project implements the complete pipeline:
 4. Generate an answer using the retrieved passages.
 5. Evaluate retrieval quality against reference sources.
 
-The default retrieval method is BM25, implemented through Tantivy.
-Semantic and hybrid retrieval are also supported.
+The default retrieval method is BM25, implemented through Tantivy. Semantic and hybrid retrieval are also supported.
 
 Answer generation uses `Qwen/Qwen3-0.6B`.
 
@@ -47,9 +43,7 @@ Answer generation uses `Qwen/Qwen3-0.6B`.
 - The vLLM corpus and question datasets supplied with the project.
 - Internet access for the initial installation and model downloads.
 
-The system supports CPU execution. In the current implementation,
-answer generation uses CUDA when available and otherwise falls back
-to the CPU. Semantic embeddings are generated on the CPU.
+The system supports CPU execution. In the current implementation, answer generation uses CUDA when available and otherwise falls back to the CPU. Semantic embeddings are generated on the CPU.
 
 ### Installation
 
@@ -70,15 +64,14 @@ make install
 The repository includes:
 
 - `data/raw/vllm-0.10.1/`: vLLM source code and documentation.
-- `data/datasets/UnansweredQuestions/`: questions used for retrieval.
+- `data/datasets/UnansweredQuestions/`: questions used for retrieval testing.
 - `data/datasets/AnsweredQuestions/`: reference answers and sources
   used for evaluation.
 
 The indexer recursively scans `data/raw/` for `.py`, `.md`, and `.txt`
 files.
 
-Run commands from the repository root because data paths are relative
-to the current working directory.
+Run commands from the repository root because data paths are relative to the current working directory.
 
 ### Build the index
 
@@ -100,8 +93,7 @@ Or:
 uv run python -m src index --max_chunk_size 2000 --method hybrid
 ```
 
-A lexical index is maintained for every method. The semantic and hybrid
-options additionally produce `embeddings.npy`.
+A lexical index is maintained for every method. The semantic and hybrid options additionally produce `embeddings.npy`.
 
 Generated files are saved under `data/processed/`.
 
@@ -131,11 +123,9 @@ uv run python -m src search \
     --method hybrid
 ```
 
-Search prints source file paths and character offsets. It does not
-generate an answer.
+Search prints source file paths and character offsets. It does not generate an answer.
 
-`k` is the maximum number of sources requested. Lexical retrieval can
-return fewer results when fewer chunks match the query.
+`k` is the maximum number of sources requested. Lexical retrieval can return fewer results when fewer chunks match the query.
 
 ### Generate an answer
 
@@ -145,8 +135,7 @@ uv run python -m src answer \
     --k 5
 ```
 
-The first generation command downloads the model if it is not already
-available in the Hugging Face cache.
+The first generation command downloads the model if it is not already available in the Hugging Face cache.
 
 ### Search a dataset
 
@@ -157,12 +146,11 @@ uv run python -m src search_dataset \
     data/output/search_results/UnansweredQuestions
 ```
 
-**The same command for code files, just replace `dataset_docs_public.json` with `dataset_code_public.json`.**
+**For code questions, replace `dataset_docs_public.json` with `dataset_code_public.json`.**
 
 Each output file uses the input dataset's filename.
 
-Runs using the same output directory and filename overwrite the previous
-results. Use separate directories when comparing retrieval methods.
+Runs using the same output directory and filename overwrite the previous results. Use separate directories when comparing retrieval methods.
 
 ### Generate dataset answers
 
@@ -172,10 +160,9 @@ uv run python -m src answer_dataset \
     data/output/search_results_and_answer/UnansweredQuestions
 ```
 
-**Replace `dataset_docs_public.json` with `dataset_code_public.json` for code files.**
+**Replace `dataset_docs_public.json` with `dataset_code_public.json` for code questions.**
 
-This command uses the sources already recorded in the search-results
-file. It does not run retrieval again.
+This command uses the sources already recorded in the search-results file. It does not run retrieval again.
 
 ### Evaluate retrieval
 
@@ -185,7 +172,7 @@ uv run python -m src evaluate \
     data/datasets/AnsweredQuestions/dataset_docs_public.json
 ```
 
-**Replace `dataset_docs_public.json` with `dataset_code_public.json` for code files.**
+**Replace `dataset_docs_public.json` with `dataset_code_public.json` for code questions.**
 
 ### Use the Makefile
 
@@ -246,8 +233,7 @@ make run ARGS='api'
 | `data/processed/index_metadata.json` | Chunk-size configuration and file modification timestamps. |
 | `data/processed/query_cache.json` | Previously retrieved sources for queries. |
 
-The original corpus must remain available because context construction
-reads passages from their source files.
+The original corpus must remain available because context construction reads passages from their source files.
 
 ## Chunking strategy
 
@@ -255,19 +241,15 @@ The project uses different splitting strategies according to file type.
 
 ### Python
 
-Python files use `RecursiveCharacterTextSplitter.from_language()` with
-`Language.PYTHON`.
+Python files use `RecursiveCharacterTextSplitter.from_language()` with `Language.PYTHON`.
 
-This uses language-specific separators to favor meaningful boundaries,
-while still splitting larger sections when necessary.
+This uses language-specific separators to favor meaningful boundaries, while still splitting larger sections when necessary.
 
 ### Markdown
 
-Markdown files use `ExperimentalMarkdownSyntaxTextSplitter` with heading
-levels `#`, `##`, and `###`.
+Markdown files use `ExperimentalMarkdownSyntaxTextSplitter` with heading levels `#`, `##`, and `###`.
 
-Headers are retained. Sections larger than the configured chunk size
-are split again with a recursive character splitter.
+Headers are retained. Sections larger than the configured chunk size are split again with a recursive character splitter.
 
 ### Plain text
 
@@ -275,8 +257,7 @@ Text files use `RecursiveCharacterTextSplitter`.
 
 ### Chunk size and overlap
 
-The default chunk size is 2000 characters, with a supported range of
-1 to 2000.
+The default chunk size is 2000 characters, with a supported range of 1 to 2000.
 
 Recursive splitting uses an overlap of:
 
@@ -286,9 +267,7 @@ overlap = chunk_size // 10
 
 For a chunk size of 2000, this gives a 200-character overlap.
 
-Smaller chunks can isolate relevant information, but may lose context
-and greatly increase the number of chunks. Larger chunks preserve more
-context, but can include unrelated text and increase generation costs.
+Smaller chunks can isolate relevant information, but may lose context and greatly increase the number of chunks. Larger chunks preserve more context, but can include unrelated text and increase generation costs.
 
 ### Source locations
 
@@ -304,8 +283,7 @@ These offsets allow the program to recover the passage using:
 text[start:end]
 ```
 
-For Markdown sections, the program locates the section in the original
-text before calculating offsets for any smaller chunks.
+For Markdown sections, the program locates the section in the original text before calculating offsets for any smaller chunks.
 
 ## Retrieval methods
 
@@ -313,9 +291,7 @@ text before calculating offsets for any smaller chunks.
 
 The default method uses Tantivy to index and rank chunks.
 
-BM25 considers term frequency, how common a term is across documents,
-and document length. It favors useful matches without allowing repeated
-terms to increase scores without limit.
+BM25 considers term frequency, how common a term is across documents, and document length. It favors useful matches without allowing repeated terms to increase scores without limit.
 
 The custom tokenizer:
 
@@ -339,8 +315,7 @@ load_lora_adapter load lora adapter
 
 The same preprocessing is applied to indexed text and search questions.
 
-Tantivy uses a whitespace analyzer to consume these already-prepared
-tokens.
+Tantivy uses a whitespace analyzer to consume these already-prepared tokens.
 
 ### File-path ranking
 
@@ -349,12 +324,9 @@ Chunk content and file paths are indexed in separate searchable fields:
 - `content`: the chunk text.
 - `path_text`: tokens from the file path.
 
-Path matches contribute to the final score with a multiplier of `0.8`.
-This allows filenames and directory names to help retrieval without
-mixing path tokens directly into the content field.
+Path matches contribute to the final score with a multiplier of `0.8`. This allows filenames and directory names to help retrieval without mixing path tokens directly into the content field.
 
-The stored `file_path` field uses exact values so all chunks belonging
-to a changed or deleted file can be removed together.
+The stored `file_path` field uses exact values so all chunks belonging to a changed or deleted file can be removed together.
 
 ### Semantic retrieval
 
@@ -374,15 +346,13 @@ with:
 scores = embeddings @ question_embedding
 ```
 
-Because both embeddings are normalized, this dot product corresponds
-to cosine similarity.
+Because both embeddings are normalized, this dot product corresponds to cosine similarity.
 
 The chunks with the highest similarity scores are selected.
 
 ### Hybrid retrieval
 
-Hybrid retrieval combines lexical and semantic rankings using
-Reciprocal Rank Fusion, or RRF.
+Hybrid retrieval combines lexical and semantic rankings using Reciprocal Rank Fusion, or RRF.
 
 Each ranked occurrence contributes:
 
@@ -390,11 +360,9 @@ Each ranked occurrence contributes:
 contribution = 1 / (60 + rank)
 ```
 
-Ranks start at 1. If the same chunk appears in both rankings, its two
-contributions are added.
+Ranks start at 1. If the same chunk appears in both rankings, its two contributions are added.
 
-For example, a chunk ranked second by BM25 and fourth by semantic
-search receives:
+For example, a chunk ranked second by BM25 and fourth by semantic search receives:
 
 ```text
 1 / (60 + 2) + 1 / (60 + 4)
@@ -402,18 +370,15 @@ search receives:
 
 Chunks are sorted by their combined scores, and the top `k` are returned.
 
-The current implementation retrieves up to `max(k, 7)` candidates from
-each method, capped by the available number of chunks.
+The current implementation retrieves up to `max(k, 7)` candidates from each method, capped by the available number of chunks.
 
-RRF combines ranking positions rather than directly adding BM25 scores
-to embedding similarities.
+RRF combines ranking positions rather than directly adding BM25 scores to embedding similarities.
 
 ## Answer generation
 
 The default language model is `Qwen/Qwen3-0.6B`.
 
-Retrieved passages are labeled and included in a prompt that asks the
-model to:
+Retrieved passages are labeled and included in a prompt that asks the model to:
 
 - Answer using only the provided sources.
 - Give a direct and concise response.
@@ -421,9 +386,7 @@ model to:
 - Avoid repeating the question.
 - State that it does not know when the sources are insufficient.
 
-The tokenizer's chat template prepares the prompt, with thinking mode
-disabled. Generation runs under `torch.inference_mode()` and allows up
-to 250 new tokens.
+The tokenizer's chat template prepares the prompt, with thinking mode disabled. Generation runs under `torch.inference_mode()` and allows up to 250 new tokens.
 
 Before generation, the input length is checked against:
 
@@ -431,19 +394,15 @@ Before generation, the input length is checked against:
 model context limit - maximum new tokens
 ```
 
-This reserves space for the answer. Exceeding the input budget raises
-an error asking the caller to reduce `k`.
+This reserves space for the answer. Exceeding the input budget raises an error asking the caller to reduce `k`.
 
-Being within the model's context limit does not guarantee that enough
-RAM or GPU memory is available. Retrieving very large amounts of context
-can still be expensive.
+Being within the model's context limit does not guarantee that enough RAM or GPU memory is available. Retrieving very large amounts of context can still be expensive.
 
 ## Incremental indexing
 
 Incremental indexing is part of the normal `index` command.
 
-For each supported file, the metadata stores its relative path and
-modification time in nanoseconds.
+For each supported file, the metadata stores its relative path and modification time in nanoseconds.
 
 On subsequent runs, the indexer identifies:
 
@@ -451,19 +410,13 @@ On subsequent runs, the indexer identifies:
 - Modified files.
 - Deleted files.
 
-Unchanged chunks retain their IDs. Chunks belonging to changed or
-deleted files are removed from the lexical index. New and modified
-files are split and indexed again.
+Unchanged chunks retain their IDs. Chunks belonging to changed or deleted files are removed from the lexical index. New and modified files are split and indexed again.
 
-When semantic embeddings are available and compatible with the saved
-chunks, unchanged embedding rows are reused. Only new chunk texts are
-encoded.
+When semantic embeddings are available and compatible with the saved chunks, unchanged embedding rows are reused. Only new chunk texts are encoded.
 
-A full rebuild is used when the saved state cannot be reused, including
-when the chunk size changes.
+A full rebuild is used when the saved state cannot be reused, including when the chunk size changes.
 
-Tantivy may merge index segments internally. This is separate from
-reading and re-chunking unchanged source files.
+Tantivy may merge index segments internally. This is separate from reading and re-chunking unchanged source files.
 
 To test incremental indexing:
 
@@ -477,8 +430,7 @@ To test incremental indexing:
 
 ### Index reuse
 
-If the corpus and max_chunk_size have not changed and the required index files are present,
-indexing returns without rebuilding them.
+If the corpus and `max_chunk_size` have not changed, existing indexes are reused. Semantic embeddings are generated when required by the selected retrieval method and are not already available.
 
 ### Query-result caching
 
@@ -488,8 +440,7 @@ Retrieved sources are cached using:
 - The requested `k`.
 - The retrieval method.
 
-A cache hit avoids repeating retrieval, but source text is still read
-to reconstruct the context. 
+A cache hit avoids repeating retrieval, but source text is still read to reconstruct the context. 
 
 The cache is cleared when the index is updated. Query caching stores retrieval results, not generated answers.
 
@@ -513,8 +464,7 @@ Interactive documentation is available at:
 http://127.0.0.1:8000/docs
 ```
 
-The launcher opens this URL in the browser. If the browser opens before
-the server is ready, refresh the page.
+The launcher opens this URL in the browser. If the browser opens before the server is ready, refresh the page.
 
 ### Endpoints
 
@@ -526,8 +476,7 @@ the server is ready, refresh the page.
 | POST | `/answer_dataset` | Generate answers from saved search results. |
 
 
-The API validates positive `k` values and restricts the retrieval method
-to `bm25`, `semantic`, or `hybrid`.
+The API validates positive `k` values and restricts the retrieval method to `bm25`, `semantic`, or `hybrid`.
 
 Dataset paths refer to files on the machine running the server.
 
@@ -571,11 +520,11 @@ The required thresholds are 50% for code and 80% for documentation.
 
 ### Indexing performance
 
-The following indexing times were measured using the default max_chunk_size of 2000 characters:
+The following indexing times were measured using the default `max_chunk_size` of 2000 characters:
 
 | Method | Indexing time (s) | Within 300s limit |
 | --- | ---: | ---: |
-| BM25 | 3s | yes |
+| BM25 | 3 | yes |
 | Semantic | 291 | yes |
 | Hybrid | 295 | yes |
 
@@ -591,183 +540,134 @@ Retrieval performance is measured using `search_dataset` with `k=5` for each ret
 | Semantic | 5s | 5s | 10s |
 | Hybrid | 6s | 6s | 12s |
 
-All measurements are expressed in seconds.
 
-Retrieval tests reuse existing indexes without rebuilding them.
-
-### Retrieval and answer quality
-
-Retrieving a relevant source does not guarantee a correct generated answer. The language model may overlook important information, focus on irrelevant passages, or generate an incomplete response.
-
-Additionally, answer quality is limited by the capabilities of the lightweight Qwen/Qwen3-0.6B model, which may struggle with complex questions or detailed reasoning, even when the correct context is provided.
-
-Increasing k may improve recall by retrieving more relevant sources, but it can also introduce unnecessary context and increase processing time.
-
-Comparing BM25, semantic, and hybrid retrieval helps determine whether improvements in retrieval accuracy justify additional indexing and retrieval costs. Hybrid retrieval is not necessarily more accurate or faster than BM25.
+Retrieval tests reused existing indexes without rebuilding them, with the query-result cache cleared before each benchmark.
 
 ## Design decisions
 
-### Separate retrieval from generation
-
-`retrieve()` returns sources and context independently of the language
-model.
-
-This allows the CLI, API, and evaluation code to share retrieval logic
+* **Separate retrieval from generation**: `retrieve()` returns sources and context independently of the language
+model. This allows the CLI, API, and evaluation code to share retrieval logic
 without loading Qwen when only search results are needed.
 
-### Reuse resources during dataset processing
+* **Reuse resources during dataset processing**: Indexes, embeddings, and models are loaded once per dataset operation
+and reused across questions. This avoids repeated loading costs inside the loop.
 
-Indexes, embeddings, and models are loaded once per dataset operation
-and reused across questions.
+* **Preserve original source offsets**: Generated context comes from the original source files using stored
+character offsets. This keeps retrieved passages traceable to their locations in the corpus.
 
-This avoids repeated loading costs inside the loop.
+* **Use stable chunk IDs**: Tantivy documents store UUID-based chunk IDs. These IDs connect search
+results to the chunk metadata independently of Tantivy's internal document addresses.
 
-### Preserve original source offsets
+* **Use separate content and path fields**: File paths can provide useful clues, especially for code questions.
+Keeping them separate makes their influence adjustable through a query-time multiplier.
 
-Generated context comes from the original source files using stored
-character offsets. This keeps retrieved passages traceable to their
-locations in the corpus.
-
-### Use stable chunk IDs
-
-Tantivy documents store UUID-based chunk IDs. These IDs connect search
-results to the chunk metadata independently of Tantivy's internal
-document addresses.
-
-### Use separate content and path fields
-
-File paths can provide useful clues, especially for code questions.
-Keeping them separate makes their influence adjustable through a
-query-time multiplier.
-
-### Validate structured data with Pydantic
-
-Pydantic models define the expected structure of datasets, sources,
+* **Validate structured data with Pydantic**: Pydantic models define the expected structure of datasets, sources,
 search results, and generated answers.
 
-### Handle errors at the application boundaries
-
-Shared operations raise errors when they cannot complete.
-
-The CLI reports failures through messages and exit codes. The API
-translates supported errors into HTTP responses.
+* **Handle errors at the application boundaries**: Shared operations raise errors when they cannot complete. The CLI reports failures through messages and exit codes. The API translates supported errors into HTTP responses.
 
 ## Challenges faced
 
 ### Moving from rank_bm25 to bm25s and then Tantivy
 
-The first lexical implementation used `rank_bm25`. It helped establish
-the initial retrieval pipeline and understand BM25 scoring.
+The first lexical implementation used `rank_bm25`. It helped establish the initial retrieval pipeline and understand BM25 scoring.
 
-The project later moved to `bm25s` while improving retrieval performance
-and saving the index to disk.
+The project later moved to `bm25s` while improving retrieval performance and saving the index to disk.
 
-Incremental indexing then introduced another requirement: updating
-documents without rebuilding the entire lexical index through the
-existing pipeline. The implementation was migrated to Tantivy to
-support document additions and deletions.
+Incremental indexing then introduced another requirement: updating documents without rebuilding the entire lexical index through the existing pipeline. The implementation was migrated to Tantivy because the existing bm25s approach did not support the incremental document additions and deletions required by the project.
 
-These migrations took considerable extra development time. Loading,
-saving, querying, chunk identification, tokenization, and evaluation
-had to be adapted and tested again.
-
-The earlier libraries were useful for the versions built with them,
-but the final choice needed to account for incremental updates as well
-as retrieval speed.
+These migrations took considerable extra development time. Loading, saving, querying, chunk identification, tokenization, and evaluation had to be adapted and tested again.
 
 ### Different results after changing retrieval libraries
 
-Using BM25 in different libraries did not produce identical rankings.
-
-Tokenization, scoring details, and query construction affected the
-results. The Tantivy version was adjusted to use the project's custom
-tokenization for both document content and questions.
+Using BM25 in different libraries did not produce identical rankings. Tokenization, scoring details, and query construction affected the results. The Tantivy version was adjusted to use the custom tokenization in `ChunkText` for both document content and questions.
 
 ### Balancing file-path relevance
 
-Including file paths improved code retrieval, but initially reduced
-documentation recall.
+Including file paths improved code retrieval, but initially reduced documentation recall.
 
-Separating paths from content made it possible to adjust their
-contribution without changing the content field's token statistics.
+Separating file paths from content and applying a boost of 0.8, selected after testing different weights, allowed their influence on retrieval scores to be adjusted independently without affecting the content field's token statistics.
 
 ### Preserving Markdown source locations
 
-Markdown sections must be matched back to the original file so that
-source offsets remain accurate.
-
-When a section is split again, its original starting offset is added
-to the offsets of its smaller chunks.
+Markdown sections are matched to their original files so that source offsets remain accurate. When a section is split again, its original starting offset is added to the offsets of its smaller chunks.
 
 ### Keeping embeddings aligned with chunks
 
-Incremental updates change the chunk list.
+Incremental updates change the chunk list. Unchanged chunks and their corresponding embedding rows must be kept in the same order, followed by new chunks and their new embeddings.
 
-Unchanged chunks and their corresponding embedding rows must be kept
-in the same order, followed by new chunks and their new embeddings.
-
-A matching row count alone is not a complete integrity check, so the
-index files should be managed together.
+A matching row count alone is not a complete integrity check, so the index files should be managed together.
 
 ### Large contexts and limited memory
 
-Tests with hundreds of retrieved sources caused slow generation and
-memory failures.
+Tests with hundreds of retrieved sources caused slow generation and memory failures.
 
-The generation code now checks the prompt length before running the
-model. Reasonable retrieval sizes remain important because the model's
-context limit is not a guarantee of available memory.
+The generation code now checks the prompt length before running the model. Reasonable retrieval sizes remain important because the model's context limit is not a guarantee of available memory.
 
-### Stale query results during experiments
+### Retrieval and answer quality
 
-Changing ranking settings while retaining old cached results could
-make new experiments appear unchanged.
+Retrieving a relevant source does not guarantee a correct generated answer. The language model may overlook important information, focus on irrelevant passages, or generate an incomplete response.
 
-The query cache must be cleared when changing settings that are not
-part of its cache key.
+Additionally, answer quality is limited by the capabilities of the lightweight `Qwen/Qwen3-0.6B` model, which may struggle with complex questions or detailed reasoning, even when the correct context is provided.
+
+Increasing k may improve recall by retrieving more relevant sources, but it can also introduce unnecessary context and increase processing time.
+
+Combining lexical and semantic retrieval does not necessarily guarantee better performance, as hybrid retrieval may not always outperform either method individually.
 
 ## Limitations and possible improvements
 
 - File-change detection uses timestamps rather than content hashes.
-- Index updates span multiple files and are not one atomic transaction.
 - The query cache is a JSON file intended for simple local use.
-- Generation reloads the model for separate individual answer calls.
-- The lightweight language model can produce incorrect answers even
-  when a relevant passage was retrieved.
-- Empty or irrelevant lexical queries may return no matching sources.
-- Very small chunks can produce a large number of index entries.
-- A token-budgeted context-selection step could handle large retrieval
-  requests more gracefully.
-- A reranker could improve which passages reach the generation model.
+- Separate CLI invocations of answer reload the generation model, increasing startup time. Keeping the model loaded in a persistent process could improve performance.
+- Answer quality is limited by the lightweight `Qwen/Qwen3-0.6B` model, which may produce inaccurate or incomplete responses even when relevant sources are retrieved. Supporting alternative language models could improve accuracy and flexibility.
+- Very small chunks increase the number of indexed entries, potentially increasing storage requirements and processing time.
+- An optional reranking step could improve passage selection by evaluating and reordering retrieved chunks before passing them to the generation model.
 
 ## Resources
 
-- [Tantivy Python documentation](https://tantivy-py.readthedocs.io/en/latest/)
-- [BM25s repository](https://github.com/xhluca/bm25s)
-- [rank_bm25 repository](https://github.com/dorianbrown/rank_bm25)
-- [Qwen3-0.6B model card](https://huggingface.co/Qwen/Qwen3-0.6B)
+### Libraries
 
-The project subject and supplied evaluation material were also used
-to define the expected data formats, CLI behavior, and retrieval
-evaluation requirements.
+#### Libraries used
+
+- [Python Fire](https://github.com/google/python-fire)
+- [Tantivy Python](https://github.com/quickwit-oss/tantivy-py)
+- [Sentence Transformers](https://huggingface.co/sentence-transformers)
+- LangChain
+- FastAPI
+
+#### Libraries explored during development
+
+- [BM25s](https://github.com/xhluca/bm25s)
+- [rank_bm25](https://github.com/dorianbrown/rank_bm25)
+
+### Educational resources
+
+- [What is Retrieval-Augmented Generation (RAG)?](https://www.youtube.com/watch?v=T-D1OfcDW1M)
+- [Chat Templates for Text LLMs](https://huggingface.co/docs/transformers/main/chat_template_basics)
+- [Transformers, the tech behind LLMs](https://www.youtube.com/watch?v=wjZofJX0v4M)
+- [Attention in transformers, step-by-step](https://www.youtube.com/watch?v=eMlx5fFNoYc)
+- [How do vector indexes work?](https://www.youtube.com/watch?v=JhlWsktWBe4)
+- [Top 3 RAG Retrieval Strategies: Sparse, Dense, & Hybrid Explained](https://www.youtube.com/watch?v=r0Dciuq0knU)
+- [HTTP Request Methods | GET, POST, PUT, DELETE](https://www.youtube.com/watch?v=tkfVQK6UxDI)
+- [FastAPI explained in 2 minutes](https://www.youtube.com/watch?v=umbU5Pk03CM)
+- [LoRA Explained Simply](https://www.youtube.com/watch?v=lixMONUAjfs)
+
+### Tools 
+
+- [Kaggle](https://www.kaggle.com/): GPU-based generation testing with CUDA.
+- [Notion](https://www.notion.com/): Notes on concepts such as BM25, transformers, and Reciprocal Rank Fusion.
+
+The project subject and provided evaluation materials were also referenced for data formats, CLI requirements, and retrieval evaluation criteria.
 
 ### Use of AI
 
 AI assistance was used during development for:
 
-- Explaining RAG, BM25, embeddings, and Reciprocal Rank Fusion.
-- Understanding library APIs and comparing implementation approaches.
+- Understanding RAG concepts, BM25, embeddings, and Reciprocal Rank Fusion.
 - Discussing the migration from BM25s to Tantivy.
-- Debugging tokenization, source offsets, caching, and incremental updates.
-- Interpreting error messages and type-checking errors.
-- Assisting with type annotations, docstrings, and documentation drafts.
-- Reviewing CLI and API error handling.
-- Suggesting experiments for retrieval quality and generation behavior.
+- Debugging tokenization, source offsets, and incremental indexing.
+- Interpreting errors and assisting with type annotations and type checking.
+- Reviewing error handling, docstrings, and documentation.
+- Exploring ways to improve retrieval accuracy and answer generation.
 
-AI-generated suggestions were checked against the project code and
-tested during development. Some suggestions required correction or
-further investigation, particularly when choosing the retrieval backend
-and preserving behavior across library migrations.
-
-This README was drafted with AI assistance and reviewed for consistency
-with the final implementation.
+AI suggestions were reviewed and tested against the implementation. Some required corrections or further investigation, particularly when selecting retrieval libraries and maintaining consistent behavior during migrations.
