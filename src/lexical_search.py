@@ -5,22 +5,6 @@ from .chunker import ChunkText
 from typing import Any
 
 
-def register_tokenizer(index: tantivy.Index) -> None:
-    """Register the whitespace analyzer used for preprocessed tokens.
-
-    Args:
-        index: Tantivy index where custom_tokens will be registered.
-
-    Returns:
-        None.
-    """
-    tokenizer = tantivy.TextAnalyzerBuilder(
-        tantivy.Tokenizer.whitespace()
-    ).build()
-
-    index.register_tokenizer("custom_tokens", tokenizer)
-
-
 def create_schema() -> tantivy.Schema:
     """Define the fields used to index and identify chunks.
 
@@ -36,17 +20,15 @@ def create_schema() -> tantivy.Schema:
     builder.add_text_field("chunk_id", stored=True, tokenizer_name="raw")
     builder.add_text_field("file_path", stored=True, tokenizer_name="raw")
     builder.add_text_field("content", stored=False,
-                           tokenizer_name="custom_tokens")
+                           tokenizer_name="whitespace")
     builder.add_text_field("path_text", stored=False,
-                           tokenizer_name="custom_tokens")
+                           tokenizer_name="whitespace")
 
     return builder.build()
 
 
 def create_index(save_dir: str | Path) -> tantivy.Index:
     """Create or reuse a disk-backed lexical index.
-
-    Registers the custom tokenizer before returning the index.
 
     Args:
         save_dir: Directory containing the Tantivy index.
@@ -61,7 +43,6 @@ def create_index(save_dir: str | Path) -> tantivy.Index:
     index_path.mkdir(parents=True, exist_ok=True)
     schema = create_schema()
     index = tantivy.Index(schema, path=str(index_path))
-    register_tokenizer(index)
 
     return index
 

@@ -6,7 +6,7 @@ from sentence_transformers import SentenceTransformer
 import tantivy
 from typing import Any
 from numpy.typing import NDArray
-from .lexical_search import search_index, register_tokenizer
+from .lexical_search import search_index
 
 
 def contribution(rank: int) -> float:
@@ -77,8 +77,6 @@ def context_from_sources(sources: list[MinimalSource]) -> str:
 def load_index() -> tuple[list[dict[str, Any]], tantivy.Index]:
     """Load saved chunks and the Tantivy lexical index.
 
-    Reads from data/processed/ and registers the custom tokenizer
-    on the loaded index.
 
     Returns:
         A tuple containing the chunk dictionaries and lexical index.
@@ -92,7 +90,6 @@ def load_index() -> tuple[list[dict[str, Any]], tantivy.Index]:
     with (save_dir / "chunks.json").open("r", encoding="utf-8") as file:
         chunks = json.load(file)
     lexical_index = tantivy.Index.open(str(save_dir / "tantivy"))
-    register_tokenizer(lexical_index)
 
     return chunks, lexical_index
 
@@ -136,7 +133,8 @@ def retrieve(question: str,
              bm25: tantivy.Index | None = None,
              method: str = "bm25",
              embeddings: NDArray[np.float32] | None = None,
-             model: SentenceTransformer | None = None):
+             model: SentenceTransformer | None = None
+             ) -> tuple[str, list[MinimalSource]]:
     """Retrieve ranked sources and assemble their text into context.
 
     Reuses cached results matching the question, k, and method.
@@ -218,7 +216,6 @@ def retrieve(question: str,
     if method in {"bm25", "hybrid"}:
         if bm25 is None:
             bm25 = tantivy.Index.open(str(save_dir / "tantivy"))
-            register_tokenizer(bm25)
         bm25_indexes = load_search(question, bm25, chunks, top_chunks)
     if method in {"semantic", "hybrid"}:
         if embeddings is None:
