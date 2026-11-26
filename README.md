@@ -315,7 +315,7 @@ load_lora_adapter load lora adapter
 
 The same preprocessing is applied to indexed text and search questions.
 
-Tantivy uses a whitespace analyzer to consume these already-prepared tokens.
+Tantivy uses its built-in `whitespace` tokenizer to split the text already preprocessed by `ChunkText.tokenize()`.
 
 ### File-path ranking
 
