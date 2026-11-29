@@ -32,7 +32,6 @@ Sources:
 {context}
 
 Question: {question}
-Answer:
 """
 
 
@@ -83,7 +82,6 @@ def load_model() -> tuple[PreTrainedTokenizerBase, Any]:
     """Load the default tokenizer and answer-generation model.
 
     Uses Qwen/Qwen3-0.6B on CUDA when available, otherwise on CPU.
-    Sets the number of PyTorch CPU threads to four.
 
     Returns:
         A tuple containing the tokenizer and loaded model.
@@ -92,7 +90,6 @@ def load_model() -> tuple[PreTrainedTokenizerBase, Any]:
         OSError: If required model or tokenizer files cannot be loaded.
         RuntimeError: If model initialization or device allocation fails.
     """
-    torch.set_num_threads(4)
     model_name = "Qwen/Qwen3-0.6B"
 
     tokenizer = AutoTokenizer.from_pretrained(model_name)
@@ -142,6 +139,10 @@ def answer_dataset(student_search_results_path: str,
         UnicodeDecodeError: If a text input file is not valid UTF-8.
         RuntimeError: If model loading or generation fails.
     """
+    if not isinstance(student_search_results_path, str):
+        raise ValueError("student_search_results_path must be a string")
+    if not isinstance(save_directory, str):
+        raise ValueError("save_directory must be a string")
     results = StudentSearchResults.model_validate_json(
         Path(student_search_results_path).read_text())
 

@@ -31,10 +31,10 @@ def api_search(question: str, k: int = Query(gt=0),
     """
     try:
         _, sources = retrieve(question, k, method=method)
-    except FileNotFoundError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
     return {"sources": sources}
 
 
@@ -72,11 +72,14 @@ def api_answer(question: str, k: int = Query(gt=0),
 
 
 @app.post("/search_dataset")
-def api_search_dataset(dataset_path: str,
-                       k: int = Query(gt=0),
-                       save_directory: str = (
-                           "data/output/search_results/UnansweredQuestions"),
-                       method: Method = "bm25") -> dict[str, Path]:
+def api_search_dataset(
+        dataset_path: str = (
+            "data/datasets/UnansweredQuestions/dataset_docs_public.json"),
+        k: int = Query(gt=0),
+        save_directory: str = (
+            "data/output/search_results/UnansweredQuestions"),
+        method: Method = "bm25") -> dict[str, Path]:
+
     """Retrieve sources for dataset questions and save the results.
 
     Args:
@@ -95,10 +98,10 @@ def api_search_dataset(dataset_path: str,
     try:
         output_path = search_dataset(dataset_path, k,
                                      save_directory, method=method)
-    except FileNotFoundError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
 
     if output_path is None:
         raise HTTPException(

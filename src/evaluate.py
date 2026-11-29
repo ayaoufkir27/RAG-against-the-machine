@@ -94,9 +94,11 @@ def evaluate(student_search_results_path: str, dataset_path: str) -> None:
 
     total_recall = 0.0
     tested = 0
+    question_count = 0
     for item in tqdm(dataset.rag_questions,
                      desc=f"Testing recall@{results.k}"):
         if not isinstance(item, AnsweredQuestion) or not item.sources:
+            question_count += 1
             continue
 
         retrieved_sources = []
@@ -109,7 +111,8 @@ def evaluate(student_search_results_path: str, dataset_path: str) -> None:
         tested += 1
 
     if tested == 0:
-        print("no questions with expectes sources to evaluate")
+        print("no questions with expected sources to evaluate")
         return
     print(f"\nAverage recall@{results.k}: {total_recall / tested:.1%}")
     print(f"Questions tested: {tested}")
+    print(f"Questions skipped: {question_count}")

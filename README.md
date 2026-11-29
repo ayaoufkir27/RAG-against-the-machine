@@ -650,7 +650,7 @@ Combining lexical and semantic retrieval does not necessarily guarantee better p
 - [Top 3 RAG Retrieval Strategies: Sparse, Dense, & Hybrid Explained](https://www.youtube.com/watch?v=r0Dciuq0knU)
 - [HTTP Request Methods | GET, POST, PUT, DELETE](https://www.youtube.com/watch?v=tkfVQK6UxDI)
 - [FastAPI explained in 2 minutes](https://www.youtube.com/watch?v=umbU5Pk03CM)
-- [LoRA Explained Simply](https://www.youtube.com/watch?v=lixMONUAjfs)
+- [Tantivy-py documentation](https://github.com/quickwit-oss/tantivy-py/blob/master/docs/tutorials.md)
 
 ### Tools 
 
