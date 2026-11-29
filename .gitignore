@@ -9,4 +9,3 @@ src/.DS_Store
 data/processed/
 data/output/
 .mypy_cache
-moulinette/
