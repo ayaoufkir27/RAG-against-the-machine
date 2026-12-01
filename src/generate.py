@@ -54,7 +54,7 @@ def generate_answer(question: str,
 
 def load_model() -> tuple[PreTrainedTokenizerBase, Qwen3ForCausalLM]:
     torch.set_num_threads(4)
-    model_name = "Qwen/Qwen3-0.6B"
+    model_name = "Qwen/Qwen3-1.7B"
 
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     model = AutoModelForCausalLM.from_pretrained(model_name)
